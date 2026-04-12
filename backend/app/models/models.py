@@ -1,0 +1,462 @@
+"""
+数据库模型定义
+包含所有业务实体模型
+"""
+from datetime import datetime
+from typing import Optional, List, TYPE_CHECKING
+from sqlalchemy import (
+    Column, Integer, String, Numeric, DateTime, Boolean,
+    Text, ForeignKey, Index, event, CheckConstraint
+)
+from sqlalchemy.orm import relationship, validates, Mapped, mapped_column
+from .base import BaseModel
+
+
+class Customer(BaseModel):
+    """客户模型"""
+    __tablename__ = 'customers'
+
+    # 基本信息
+    name = Column(String(100), nullable=False, comment='客户名称')
+    contact_person = Column(String(50), nullable=True, comment='联系人')
+    phone = Column(String(20), nullable=True, comment='联系电话')
+    address = Column(Text, nullable=True, comment='地址')
+    tax_number = Column(String(50), nullable=True, comment='税号')
+
+    # 状态
+    is_active = Column(Boolean, default=True, nullable=False, comment='是否启用')
+
+    # 关系
+    delivery_orders: Mapped[List['DeliveryOrder']] = relationship(
+        'DeliveryOrder', back_populates='customer', lazy='dynamic'
+    )
+    statements: Mapped[List['Statement']] = relationship(
+        'Statement', back_populates='customer', lazy='dynamic'
+    )
+
+    # 索引
+    __table_args__ = (
+        Index('idx_customer_name', 'name'),
+        Index('idx_customer_active', 'is_active'),
+    )
+
+    @validates('name')
+    def validate_name(self, key, name):
+        if not name or len(name.strip()) == 0:
+            raise ValueError('客户名称不能为空')
+        return name.strip()
+
+    def to_dict(self):
+        """转换为字典"""
+        base = super().to_dict()
+        base.update({
+            'name': self.name,
+            'contact_person': self.contact_person,
+            'phone': self.phone,
+            'address': self.address,
+            'tax_number': self.tax_number,
+            'is_active': self.is_active,
+        })
+        return base
+
+
+class Supplier(BaseModel):
+    """供应商模型"""
+    __tablename__ = 'suppliers'
+
+    # 基本信息
+    name = Column(String(100), nullable=False, comment='供应商名称')
+    contact_person = Column(String(50), nullable=True, comment='联系人')
+    phone = Column(String(20), nullable=True, comment='联系电话')
+    address = Column(Text, nullable=True, comment='地址')
+
+    # 状态
+    is_active = Column(Boolean, default=True, nullable=False, comment='是否启用')
+
+    # 关系
+    products: Mapped[List['Product']] = relationship(
+        'Product', back_populates='default_supplier', lazy='dynamic'
+    )
+
+    # 索引
+    __table_args__ = (
+        Index('idx_supplier_name', 'name'),
+        Index('idx_supplier_active', 'is_active'),
+    )
+
+    @validates('name')
+    def validate_name(self, key, name):
+        if not name or len(name.strip()) == 0:
+            raise ValueError('供应商名称不能为空')
+        return name.strip()
+
+    def to_dict(self):
+        """转换为字典"""
+        base = super().to_dict()
+        base.update({
+            'name': self.name,
+            'contact_person': self.contact_person,
+            'phone': self.phone,
+            'address': self.address,
+            'is_active': self.is_active,
+        })
+        return base
+
+
+class Product(BaseModel):
+    """产品/物料模型"""
+    __tablename__ = 'products'
+
+    # 基本信息
+    name = Column(String(200), nullable=False, comment='产品名称')
+    category = Column(String(50), nullable=True, comment='分类')
+    specification = Column(String(200), nullable=True, comment='规格型号')
+    unit = Column(String(20), nullable=False, default='件', comment='单位')
+
+    # 价格
+    purchase_price = Column(Numeric(15, 2), nullable=True, comment='采购价')
+    selling_price = Column(Numeric(15, 2), nullable=True, comment='销售价')
+
+    # 默认供应商
+    default_supplier_id = Column(Integer, ForeignKey('suppliers.id'), nullable=True, comment='默认供应商ID')
+
+    # 状态
+    is_active = Column(Boolean, default=True, nullable=False, comment='是否启用')
+
+    # 关系
+    default_supplier: Optional['Supplier'] = relationship('Supplier', back_populates='products')
+    inventory_items: List['Inventory'] = relationship('Inventory', back_populates='product', lazy='dynamic')
+    delivery_items: List['DeliveryOrderItem'] = relationship('DeliveryOrderItem', back_populates='product', lazy='dynamic')
+
+    # 索引
+    __table_args__ = (
+        Index('idx_product_name', 'name'),
+        Index('idx_product_category', 'category'),
+        Index('idx_product_active', 'is_active'),
+    )
+
+    @validates('name')
+    def validate_name(self, key, name):
+        if not name or len(name.strip()) == 0:
+            raise ValueError('产品名称不能为空')
+        return name.strip()
+
+    @validates('purchase_price', 'selling_price')
+    def validate_price(self, key, price):
+        if price is not None and price < 0:
+            raise ValueError(f'{key}不能为负数')
+        return price
+
+    def to_dict(self):
+        """转换为字典"""
+        base = super().to_dict()
+        base.update({
+            'name': self.name,
+            'category': self.category,
+            'specification': self.specification,
+            'unit': self.unit,
+            'purchase_price': float(self.purchase_price) if self.purchase_price else None,
+            'selling_price': float(self.selling_price) if self.selling_price else None,
+            'default_supplier_id': self.default_supplier_id,
+            'is_active': self.is_active,
+        })
+        return base
+
+
+class Inventory(BaseModel):
+    """库存模型"""
+    __tablename__ = 'inventory'
+
+    # 关联产品
+    product_id = Column(Integer, ForeignKey('products.id'), nullable=False, unique=True, comment='产品ID')
+
+    # 库存信息
+    quantity = Column(Numeric(15, 3), nullable=False, default=0, comment='当前库存数量')
+    location = Column(String(100), nullable=True, comment='存放位置')
+
+    # 库存预警
+    min_quantity = Column(Numeric(15, 3), nullable=True, comment='最小库存量')
+    max_quantity = Column(Numeric(15, 3), nullable=True, comment='最大库存量')
+
+    # 最后更新时间
+    last_updated = Column(DateTime, nullable=False, default=datetime.utcnow, comment='最后更新时间')
+
+    # 关系
+    product: 'Product' = relationship('Product', back_populates='inventory_items')
+
+    # 索引
+    __table_args__ = (
+        Index('idx_inventory_product', 'product_id'),
+        Index('idx_inventory_quantity', 'quantity'),
+    )
+
+    @validates('quantity')
+    def validate_quantity(self, key, quantity):
+        if quantity is None:
+            return 0
+        if quantity < 0:
+            raise ValueError('库存数量不能为负数')
+        return quantity
+
+    @property
+    def is_low_stock(self):
+        """是否库存不足"""
+        if self.min_quantity is None:
+            return False
+        return self.quantity < self.min_quantity
+
+    @property
+    def is_overstock(self):
+        """是否库存过剩"""
+        if self.max_quantity is None:
+            return False
+        return self.quantity > self.max_quantity
+
+    def to_dict(self):
+        """转换为字典"""
+        base = super().to_dict()
+        base.update({
+            'product_id': self.product_id,
+            'quantity': float(self.quantity),
+            'location': self.location,
+            'min_quantity': float(self.min_quantity) if self.min_quantity else None,
+            'max_quantity': float(self.max_quantity) if self.max_quantity else None,
+            'last_updated': self.last_updated.isoformat() if self.last_updated else None,
+            'is_low_stock': self.is_low_stock,
+            'is_overstock': self.is_overstock,
+        })
+        return base
+
+
+class DeliveryOrder(BaseModel):
+    """送货单模型"""
+    __tablename__ = 'delivery_orders'
+
+    # 单号（唯一）
+    order_no = Column(String(50), nullable=False, unique=True, comment='送货单号')
+
+    # 关联客户
+    customer_id = Column(Integer, ForeignKey('customers.id'), nullable=False, comment='客户ID')
+
+    # 日期信息
+    order_date = Column(DateTime, nullable=False, default=datetime.utcnow, comment='订单日期')
+    delivery_date = Column(DateTime, nullable=True, comment='实际送货日期')
+
+    # 状态: pending(待处理), processing(处理中), delivered(已送货), cancelled(已取消)
+    status = Column(String(20), nullable=False, default='pending', comment='状态')
+
+    # 金额
+    total_amount = Column(Numeric(15, 2), nullable=False, default=0, comment='总金额')
+
+    # 创建人
+    created_by = Column(String(50), nullable=True, comment='创建人')
+
+    # 备注
+    remark = Column(Text, nullable=True, comment='备注')
+
+    # 关系
+    customer: 'Customer' = relationship('Customer', back_populates='delivery_orders')
+    items: List['DeliveryOrderItem'] = relationship(
+        'DeliveryOrderItem', back_populates='delivery_order', lazy='dynamic',
+        cascade='all, delete-orphan'
+    )
+
+    # 索引
+    __table_args__ = (
+        Index('idx_delivery_order_no', 'order_no'),
+        Index('idx_delivery_customer', 'customer_id'),
+        Index('idx_delivery_status', 'status'),
+        Index('idx_delivery_date', 'order_date'),
+    )
+
+    @validates('order_no')
+    def validate_order_no(self, key, order_no):
+        if not order_no or len(order_no.strip()) == 0:
+            raise ValueError('送货单号不能为空')
+        return order_no.strip()
+
+    @validates('status')
+    def validate_status(self, key, status):
+        allowed = ['pending', 'processing', 'delivered', 'cancelled']
+        if status not in allowed:
+            raise ValueError(f'无效的状态，允许的值为: {", ".join(allowed)}')
+        return status
+
+    def calculate_total(self):
+        """计算总金额"""
+        total = sum(item.amount for item in self.items)
+        self.total_amount = total
+        return total
+
+    def to_dict(self):
+        """转换为字典"""
+        base = super().to_dict()
+        base.update({
+            'order_no': self.order_no,
+            'customer_id': self.customer_id,
+            'order_date': self.order_date.isoformat() if self.order_date else None,
+            'delivery_date': self.delivery_date.isoformat() if self.delivery_date else None,
+            'status': self.status,
+            'total_amount': float(self.total_amount) if self.total_amount else 0,
+            'created_by': self.created_by,
+            'remark': self.remark,
+            'customer': self.customer.to_dict() if self.customer else None,
+        })
+        return base
+
+
+class DeliveryOrderItem(BaseModel):
+    """送货单明细模型"""
+    __tablename__ = 'delivery_order_items'
+
+    # 关联送货单
+    delivery_order_id = Column(Integer, ForeignKey('delivery_orders.id'), nullable=False, comment='送货单ID')
+
+    # 关联产品
+    product_id = Column(Integer, ForeignKey('products.id'), nullable=False, comment='产品ID')
+
+    # 数量
+    quantity = Column(Numeric(15, 3), nullable=False, comment='数量')
+
+    # 单价
+    unit_price = Column(Numeric(15, 2), nullable=False, comment='单价')
+
+    # 金额（计算字段）
+    amount = Column(Numeric(15, 2), nullable=False, comment='金额')
+
+    # 备注
+    remark = Column(Text, nullable=True, comment='备注')
+
+    # 关系
+    delivery_order: 'DeliveryOrder' = relationship('DeliveryOrder', back_populates='items')
+    product: 'Product' = relationship('Product', back_populates='delivery_items')
+
+    # 索引
+    __table_args__ = (
+        Index('idx_delivery_item_order', 'delivery_order_id'),
+        Index('idx_delivery_item_product', 'product_id'),
+    )
+
+    @validates('quantity')
+    def validate_quantity(self, key, quantity):
+        if quantity is None or quantity <= 0:
+            raise ValueError('数量必须大于0')
+        return quantity
+
+    @validates('unit_price')
+    def validate_unit_price(self, key, unit_price):
+        if unit_price is None or unit_price < 0:
+            raise ValueError('单价不能为负数')
+        return unit_price
+
+    @staticmethod
+    def calculate_amount(quantity, unit_price):
+        """计算金额"""
+        return quantity * unit_price
+
+    def __init__(self, **kwargs):
+        # 自动计算金额
+        if 'amount' not in kwargs or kwargs.get('amount') is None:
+            quantity = kwargs.get('quantity', 0)
+            unit_price = kwargs.get('unit_price', 0)
+            kwargs['amount'] = self.calculate_amount(quantity, unit_price)
+        super().__init__(**kwargs)
+
+    def to_dict(self):
+        """转换为字典"""
+        base = super().to_dict()
+        base.update({
+            'delivery_order_id': self.delivery_order_id,
+            'product_id': self.product_id,
+            'quantity': float(self.quantity),
+            'unit_price': float(self.unit_price),
+            'amount': float(self.amount),
+            'remark': self.remark,
+            'product': self.product.to_dict() if self.product else None,
+        })
+        return base
+
+
+class Statement(BaseModel):
+    """对账单模型"""
+    __tablename__ = 'statements'
+
+    # 单号（唯一）
+    statement_no = Column(String(50), nullable=False, unique=True, comment='对账单号')
+
+    # 关联客户
+    customer_id = Column(Integer, ForeignKey('customers.id'), nullable=False, comment='客户ID')
+
+    # 对账期间
+    period_start = Column(DateTime, nullable=False, comment='对账开始日期')
+    period_end = Column(DateTime, nullable=False, comment='对账结束日期')
+
+    # 金额
+    total_amount = Column(Numeric(15, 2), nullable=False, default=0, comment='总金额')
+
+    # 状态: draft(草稿), confirmed(已确认), paid(已付款)
+    status = Column(String(20), nullable=False, default='draft', comment='状态')
+
+    # 确认日期
+    confirmed_at = Column(DateTime, nullable=True, comment='确认时间')
+    confirmed_by = Column(String(50), nullable=True, comment='确认人')
+
+    # 备注
+    remark = Column(Text, nullable=True, comment='备注')
+
+    # 关系
+    customer: 'Customer' = relationship('Customer', back_populates='statements')
+
+    # 索引
+    __table_args__ = (
+        Index('idx_statement_no', 'statement_no'),
+        Index('idx_statement_customer', 'customer_id'),
+        Index('idx_statement_period', 'period_start', 'period_end'),
+        Index('idx_statement_status', 'status'),
+    )
+
+    @validates('statement_no')
+    def validate_statement_no(self, key, statement_no):
+        if not statement_no or len(statement_no.strip()) == 0:
+            raise ValueError('对账单号不能为空')
+        return statement_no.strip()
+
+    @validates('status')
+    def validate_status(self, key, status):
+        allowed = ['draft', 'confirmed', 'paid']
+        if status not in allowed:
+            raise ValueError(f'无效的状态，允许的值为: {", ".join(allowed)}')
+        return status
+
+    @validates('period_end')
+    def validate_period(self, key, period_end):
+        """验证对账期间"""
+        # 注意：这里只是验证单个字段，完整的验证需要在模型层面进行
+        return period_end
+
+    def to_dict(self):
+        """转换为字典"""
+        base = super().to_dict()
+        base.update({
+            'statement_no': self.statement_no,
+            'customer_id': self.customer_id,
+            'period_start': self.period_start.isoformat() if self.period_start else None,
+            'period_end': self.period_end.isoformat() if self.period_end else None,
+            'total_amount': float(self.total_amount) if self.total_amount else 0,
+            'status': self.status,
+            'confirmed_at': self.confirmed_at.isoformat() if self.confirmed_at else None,
+            'confirmed_by': self.confirmed_by,
+            'remark': self.remark,
+            'customer': self.customer.to_dict() if self.customer else None,
+        })
+        return base
+
+
+# 监听 Statement 的验证事件
+@event.listens_for(Statement, 'before_insert')
+@event.listens_for(Statement, 'before_update')
+def validate_statement_period(mapper, connection, target):
+    """验证对账单期间"""
+    if target.period_start and target.period_end:
+        if target.period_end < target.period_start:
+            raise ValueError('对账结束日期不能早于开始日期')

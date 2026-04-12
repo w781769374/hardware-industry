@@ -21,7 +21,10 @@
       "Bash(git commit:*)",
       "Bash(git checkout:*)",
       "Bash(git check-ignore:*)",
-      "Bash(git worktree:*)"
+      "Bash(git worktree:*)",
+      "Bash(alembic init:*)",
+      "Bash(alembic revision:*)",
+      "Bash(dir /b alembic\\\\versions)"
     ]
   },
   "enabledPlugins": {
