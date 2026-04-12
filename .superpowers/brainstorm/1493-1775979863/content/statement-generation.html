@@ -1,0 +1,141 @@
+<h2>月度对账单生成</h2>
+<p class="subtitle">基于送货单自动生成对账单，支持筛选、预览和导出Excel</p>
+
+<div class="mockup">
+  <div class="mockup-header">对账单生成界面</div>
+  <div class="mockup-body" style="font-family: system-ui; padding: 20px; background: #f8f9fa;">
+
+    <!-- 筛选条件 -->
+    <div style="background: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+      <div style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
+        <div style="flex: 2; min-width: 200px;">
+          <label style="display: block; font-size: 12px; color: #666; margin-bottom: 4px; font-weight: 500;">客户名称 *</label>
+          <select style="width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; background: white;">
+            <option value="">请选择客户...</option>
+            <option value="c001" selected>东莞市讯宝电子科技有限公司</option>
+            <option value="c002">东莞伟创力五金制品厂</option>
+            <option value="c003">深圳市宝安区松岗宏达五金商行</option>
+          </select>
+        </div>
+
+        <div style="flex: 1; min-width: 140px;">
+          <label style="display: block; font-size: 12px; color: #666; margin-bottom: 4px; font-weight: 500;">起始日期</label>
+          <input type="date" value="2025-04-01" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+        </div>
+
+        <div style="flex: 1; min-width: 140px;">
+          <label style="display: block; font-size: 12px; color: #666; margin-bottom: 4px; font-weight: 500;">截止日期</label>
+          <input type="date" value="2025-04-30" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+        </div>
+
+        <div style="min-width: 100px;">
+          <button style="width: 100%; padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; font-size: 14px; cursor: pointer; font-weight: 500;">🔍 查询</button>
+        </div>
+
+        <div style="min-width: 100px;">
+          <button style="width: 100%; padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 4px; font-size: 14px; cursor: pointer; font-weight: 500;">📥 导出Excel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
+      <div style="background: white; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+        <div style="font-size: 12px; color: #666; margin-bottom: 4px;">送货单数量</div>
+        <div style="font-size: 24px; font-weight: 600; color: #333;">12 张</div>
+      </div>
+
+      <div style="background: white; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+        <div style="font-size: 12px; color: #666; margin-bottom: 4px;">商品总数</div>
+        <div style="font-size: 24px; font-weight: 600; color: #333;">156 件</div>
+      </div>
+
+      <div style="background: white; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+        <div style="font-size: 12px; color: #666; margin-bottom: 4px;">对账金额</div>
+        <div style="font-size: 24px; font-weight: 600; color: #28a745;">¥45,680.00</div>
+      </div>
+    </div>
+
+    <!-- 对账单明细表格 -->
+    <div style="background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden;">
+      <div style="padding: 15px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-weight: 500;">📋 对账单明细</span>
+        <span style="font-size: 12px; color: #666;">共 12 笔记录</span>
+      </div>
+
+      <div style="max-height: 400px; overflow: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+          <thead>
+            <tr style="background: #f8f9fa;">
+              <th style="padding: 10px; text-align: center; border-bottom: 1px solid #dee2e6; width: 40px;"><input type="checkbox" checked></th>
+              <th style="padding: 10px; text-align: center; border-bottom: 1px solid #dee2e6; width: 50px;">序号</th>
+              <th style="padding: 10px; text-align: center; border-bottom: 1px solid #dee2e6; width: 100px;">送货日期</th>
+              <th style="padding: 10px; text-align: center; border-bottom: 1px solid #dee2e6; width: 110px;">送货单号</th>
+              <th style="padding: 10px; text-align: left; border-bottom: 1px solid #dee2e6;">商品名称</th>
+              <th style="padding: 10px; text-align: center; border-bottom: 1px solid #dee2e6; width: 60px;">数量</th>
+              <th style="padding: 10px; text-align: right; border-bottom: 1px solid #dee2e6; width: 90px;">单价</th>
+              <th style="padding: 10px; text-align: right; border-bottom: 1px solid #dee2e6; width: 100px;">金额</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;"><input type="checkbox" checked></td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;">1</td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;">04-01</td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee; color: #007bff;">SO250401001</td>
+              <td style="padding: 8px; border-bottom: 1px solid #eee;">微型卡扣 AE0003-01</td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;">3000</td>
+              <td style="padding: 8px; text-align: right; border-bottom: 1px solid #eee;">0.15</td>
+              <td style="padding: 8px; text-align: right; border-bottom: 1px solid #eee; font-weight: 500;">450.00</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;"><input type="checkbox" checked></td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;">2</td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;">04-05</td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee; color: #007bff;">SO250405002</td>
+              <td style="padding: 8px; border-bottom: 1px solid #eee;">弹簧垫片 M8*16*1.5</td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;">5000</td>
+              <td style="padding: 8px; text-align: right; border-bottom: 1px solid #eee;">0.08</td>
+              <td style="padding: 8px; text-align: right; border-bottom: 1px solid #eee; font-weight: 500;">400.00</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;"><input type="checkbox" checked></td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;">3</td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;">04-08</td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee; color: #007bff;">SO250408003</td>
+              <td style="padding: 8px; border-bottom: 1px solid #eee;">不锈钢螺丝 M6*25</td>
+              <td style="padding: 8px; text-align: center; border-bottom: 1px solid #eee;">2000</td>
+              <td style="padding: 8px; text-align: right; border-bottom: 1px solid #eee;">0.25</td>
+              <td style="padding: 8px; text-align: right; border-bottom: 1px solid #eee; font-weight: 500;">500.00</td>
+            </tr>
+            <tr style="background: #f8f9fa;">
+              <td colspan="9" style="padding: 12px; text-align: center; color: #999; font-size: 13px;">... 还有 9 笔记录 ...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="detailed" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>详细模式（推荐）</h3>
+      <p>如上所示，每笔送货单明细都展示在表格中，客户可以看到每一笔具体的商品、数量、单价。清晰透明，减少争议。适合SKU较多、每单明细复杂的场景。</p>
+    </div>
+  </div>
+  <div class="option" data-choice="summary" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>汇总模式</h3>
+      <p>不显示每笔明细，只按送货单汇总展示（送货单号、日期、合计金额）。客户点击单号可以展开查看该单明细。对账单更简洁，适合SKU少、每单数量多的场景。</p>
+    </div>
+  </div>
+</div>
+
+<p style="margin-top: 20px; color: #666; font-size: 14px;">
+  提示：这是对账单生成页面的设计。请选择明细展示方式，或者提出你的修改意见。
+</p>

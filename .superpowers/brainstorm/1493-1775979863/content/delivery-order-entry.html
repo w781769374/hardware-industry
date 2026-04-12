@@ -1,0 +1,113 @@
+<h2>送货单录入页面设计</h2>
+<p class="subtitle">五金行业对账系统的核心界面，用于快速录入送货信息</p>
+
+<div class="mockup">
+  <div class="mockup-header">送货单录入界面预览</div>
+  <div class="mockup-body" style="font-family: system-ui; padding: 20px; background: #f8f9fa;">
+
+    <!-- 头部信息 -->
+    <div style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">
+      <div style="flex: 1; min-width: 200px;">
+        <label style="display: block; font-size: 12px; color: #666; margin-bottom: 4px;">客户名称 *</label>
+        <input type="text" placeholder="输入或选择客户" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+      </div>
+      <div style="flex: 1; min-width: 200px;">
+        <label style="display: block; font-size: 12px; color: #666; margin-bottom: 4px;">送货日期 *</label>
+        <input type="date" value="2025-04-12" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+      </div>
+      <div style="flex: 1; min-width: 200px;">
+        <label style="display: block; font-size: 12px; color: #666; margin-bottom: 4px;">送货单号</label>
+        <input type="text" value="20250412001" readonly style="width: 100%; padding: 8px; border: 1px solid #eee; border-radius: 4px; font-size: 14px; background: #f5f5f5;">
+      </div>
+    </div>
+
+    <!-- 商品明细表格 -->
+    <div style="margin-bottom: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <label style="font-size: 14px; font-weight: 500;">商品明细</label>
+        <button style="padding: 6px 12px; background: #007bff; color: white; border: none; border-radius: 4px; font-size: 13px; cursor: pointer;">+ 添加商品</button>
+      </div>
+
+      <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+        <thead>
+          <tr style="background: #e9ecef;">
+            <th style="padding: 10px 8px; text-align: center; border: 1px solid #dee2e6; width: 40px;">序号</th>
+            <th style="padding: 10px 8px; text-align: left; border: 1px solid #dee2e6;">品名</th>
+            <th style="padding: 10px 8px; text-align: left; border: 1px solid #dee2e6;">规格型号</th>
+            <th style="padding: 10px 8px; text-align: center; border: 1px solid #dee2e6; width: 80px;">单位</th>
+            <th style="padding: 10px 8px; text-align: right; border: 1px solid #dee2e6; width: 90px;">数量</th>
+            <th style="padding: 10px 8px; text-align: right; border: 1px solid #dee2e6; width: 100px;">单价</th>
+            <th style="padding: 10px 8px; text-align: right; border: 1px solid #dee2e6; width: 100px;">金额</th>
+            <th style="padding: 10px 8px; text-align: center; border: 1px solid #dee2e6; width: 50px;">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="padding: 8px; text-align: center; border: 1px solid #dee2e6;">1</td>
+            <td style="padding: 8px; border: 1px solid #dee2e6;"><input type="text" placeholder="输入品名" style="width: 100%; border: none; font-size: 13px;"></td>
+            <td style="padding: 8px; border: 1px solid #dee2e6;"><input type="text" placeholder="规格" style="width: 100%; border: none; font-size: 13px;"></td>
+            <td style="padding: 8px; text-align: center; border: 1px solid #dee2e6;"><input type="text" value="PCS" style="width: 50px; text-align: center; border: none; font-size: 13px;"></td>
+            <td style="padding: 8px; text-align: right; border: 1px solid #dee2e6;"><input type="number" placeholder="0" style="width: 70px; text-align: right; border: none; font-size: 13px;"></td>
+            <td style="padding: 8px; text-align: right; border: 1px solid #dee2e6;"><input type="number" placeholder="0.00" style="width: 80px; text-align: right; border: none; font-size: 13px;"></td>
+            <td style="padding: 8px; text-align: right; border: 1px solid #dee2e6;">0.00</td>
+            <td style="padding: 8px; text-align: center; border: 1px solid #dee2e6;"><button style="color: #dc3545; border: none; background: none; cursor: pointer;">✕</button></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr style="background: #f8f9fa; font-weight: 500;">
+            <td colspan="6" style="padding: 10px 8px; text-align: right; border: 1px solid #dee2e6;">合计：</td>
+            <td style="padding: 10px 8px; text-align: right; border: 1px solid #dee2e6;">0.00</td>
+            <td colspan="2" style="padding: 10px 8px; border: 1px solid #dee2e6;"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <!-- 底部信息 -->
+    <div style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">
+      <div style="flex: 2; min-width: 300px;">
+        <label style="display: block; font-size: 12px; color: #666; margin-bottom: 4px;">备注</label>
+        <textarea placeholder="填写备注信息..." style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; resize: vertical; min-height: 60px;"></textarea>
+      </div>
+      <div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="background: #e3f2fd; padding: 12px; border-radius: 4px; border-left: 4px solid #2196f3;">
+          <div style="font-size: 12px; color: #666;">本单金额</div>
+          <div style="font-size: 24px; font-weight: 600; color: #1976d2;">¥0.00</div>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button style="flex: 1; padding: 10px; background: #6c757d; color: white; border: none; border-radius: 4px; font-size: 14px; cursor: pointer;">保存草稿</button>
+          <button style="flex: 2; padding: 10px; background: #28a745; color: white; border: none; border-radius: 4px; font-size: 14px; cursor: pointer;">确认保存</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="compact" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>紧凑布局（推荐）</h3>
+      <p>如上所示，在同一页面完成所有操作。顶部客户信息 → 中间商品表格 → 底部备注和保存。适合快速录入，减少页面跳转。</p>
+    </div>
+  </div>
+  <div class="option" data-choice="wizard" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>分步向导</h3>
+      <p>第一步：选择客户 → 第二步：添加商品（可批量） → 第三步：确认和备注。适合不熟悉电脑的用户，引导性强。</p>
+    </div>
+  </div>
+  <div class="option" data-choice="popup" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>弹窗编辑</h3>
+      <p>主页面只显示商品列表摘要，点击"添加商品"弹出详细编辑窗口。页面更简洁，但操作步骤稍多。</p>
+    </div>
+  </div>
+</div>
+
+<p style="margin-top: 20px; color: #666; font-size: 14px;">
+  提示：这是送货单录入页面的布局设计。请选择你觉得最适合小微五金商家使用的交互方式。
+</p>

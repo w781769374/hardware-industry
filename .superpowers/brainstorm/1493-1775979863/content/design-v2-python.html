@@ -1,0 +1,259 @@
+<h2 style="text-align: center;">五金行业轻量对账+进销存系统</h2>
+<h3 style="text-align: center; color: #666; font-weight: 400;">完整设计方案 V2.0 (Python后端版)</h3>
+
+<div style="max-width: 900px; margin: 30px auto; background: #f8f9fa; padding: 30px; border-radius: 8px;">
+
+  <!-- 更新说明 -->
+  <div style="background: #e3f2fd; border-left: 4px solid #2196f3; padding: 15px; border-radius: 4px; margin-bottom: 25px;">
+    <h4 style="margin: 0 0 8px 0; color: #1976d2;">🔄 版本更新</h4>
+    <p style="margin: 0; color: #555;">根据反馈，<strong>后端技术栈调整为 Python</strong>，利用 Python 丰富的生态（pandas 处理 Excel、SQLAlchemy ORM、FastAPI 高性能接口），让开发更熟悉、更高效。
+    </p>
+  </div>
+
+  <h3 style="color: #333; border-bottom: 2px solid #007bff; padding-bottom: 10px; margin-top: 0;">
+    📌 项目定位
+  </h3>
+
+  <table style="width: 100%; border-collapse: collapse; margin: 15px 0;">
+    <tr>
+      <td style="padding: 10px; background: #e3f2fd; font-weight: 500; width: 150px;">目标客户</td>
+      <td style="padding: 10px; background: white;">小微型五金商家（夫妻店、3-5人，月流水10-50万）</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; background: #e3f2fd; font-weight: 500;">部署方式</td>
+      <td style="padding: 10px; background: white;">SaaS为主，支持本地部署（Docker一键部署），数据可导出备份</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; background: #e3f2fd; font-weight: 500;">核心目标</td>
+      <td style="padding: 10px; background: white;">摆脱Excel手工录入，快速生成对账单，清晰管理客户往来账</td>
+    </tr>
+  </table>
+
+  <h3 style="color: #333; border-bottom: 2px solid #28a745; padding-bottom: 10px; margin-top: 30px;">
+    ✅ 第一版功能范围（MVP）
+  </h3>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; margin: 15px 0;">
+
+    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #007bff; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+      <h4 style="margin: 0 0 12px 0; color: #007bff; display: flex; align-items: center;">
+        <span style="font-size: 20px; margin-right: 8px;">📝</span>
+        送货单录入
+      </h4>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #555; line-height: 1.8;">
+        <li>客户信息自动补全（历史输入记忆）</li>
+        <li>商品明细表格录入（品名、规格、数量、单价）</li>
+        <li>支持历史记录快速复用</li>
+        <li>✨ 紧凑布局，一页完成，无需跳转</li>
+      </ul>
+    </div>
+
+    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #28a745; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+      <h4 style="margin: 0 0 12px 0; color: #28a745; display: flex; align-items: center;">
+        <span style="font-size: 20px; margin-right: 8px;">📊</span>
+        对账单生成
+      </h4>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #555; line-height: 1.8;">
+        <li>按月筛选送货单（选择客户+日期范围）</li>
+        <li>✨ 详细模式：每笔明细都展示（推荐）</li>
+        <li>支持多选/取消（打钩选择要包含的单据）</li>
+        <li>导出Excel（格式统一，可直接发给客户）</li>
+      </ul>
+    </div>
+
+    <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #fd7e14; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+      <h4 style="margin: 0 0 12px 0; color: #fd7e14; display: flex; align-items: center;">
+        <span style="font-size: 20px; margin-right: 8px;">💰</span>
+        往来账管理
+      </h4>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #555; line-height: 1.8;">
+        <li>客户欠款总览（谁欠我多少钱一目了然）</li>
+        <li>完整账务周期：期初欠款 → 本期应收 → 本期已收 → 期末欠款</li>
+        <li>✨ 欠款优先排序（欠款最多的客户排最前面，优先催款）</li>
+        <li>一键生成对账单（选中客户直接跳转到对账单页面）</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <h3 style="color: #333; border-bottom: 2px solid #dc3545; padding-bottom: 10px; margin-top: 30px;">
+    ❌ 第一版不做（后续版本规划）
+  </h3>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; margin: 15px 0;">
+    <div style="background: #fff3f3; padding: 12px; border-radius: 6px; border-left: 3px solid #dc3545;">
+      <div style="font-weight: 500; color: #721c24;">多仓库管理</div>
+      <div style="font-size: 12px; color: #666; margin-top: 4px;">只支持单一仓库，多仓调拨后续考虑</div>
+    </div>
+
+    <div style="background: #fff3f3; padding: 12px; border-radius: 6px; border-left: 3px solid #dc3545;">
+      <div style="font-weight: 500; color: #721c24;">生产/组装</div>
+      <div style="font-size: 12px; color: #666; margin-top: 4px;">来料加工、配件组装成品，只管理成品库存</div>
+    </div>
+
+    <div style="background: #fff3f3; padding: 12px; border-radius: 6px; border-left: 3px solid #dc3545;">
+      <div style="font-weight: 500; color: #721c24;">复杂权限</div>
+      <div style="font-size: 12px; color: #666; margin-top: 4px;">只区分老板/员工两个角色，不设置复杂权限</div>
+    </div>
+
+    <div style="background: #fff3f3; padding: 12px; border-radius: 6px; border-left: 3px solid #dc3545;">
+      <div style="font-weight: 500; color: #721c24;">物流跟踪</div>
+      <div style="font-size: 12px; color: #666; margin-top: 4px;">只记录发货，不跟踪在途、签收等状态</div>
+    </div>
+
+    <div style="background: #fff3f3; padding: 12px; border-radius: 6px; border-left: 3px solid #dc3545;">
+      <div style="font-weight: 500; color: #721c24;">客户分级/会员</div>
+      <div style="font-size: 12px; color: #666; margin-top: 4px;">只保留基础联系方式，不做会员等级积分</div>
+    </div>
+
+    <div style="background: #fff3f3; padding: 12px; border-radius: 6px; border-left: 3px solid #dc3545;">
+      <div style="font-weight: 500; color: #721c24;">库存预警/采购建议</div>
+      <div style="font-size: 12px; color: #666; margin-top: 4px;">基础库存记录即可，预警和采购建议后续版本</div>
+    </div>
+  </div>
+
+  <h3 style="color: #333; border-bottom: 2px solid #6c757d; padding-bottom: 10px; margin-top: 30px;">
+    🏗️ 技术架构 (Python版)
+  </h3>
+
+  <table style="width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 13px;">
+    <tr style="background: #e8f5e9;">
+      <th style="padding: 10px; text-align: left; border: 1px solid #dee2e6; width: 100px;">层级</th>
+      <th style="padding: 10px; text-align: left; border: 1px solid #dee2e6;">技术选型</th>
+      <th style="padding: 10px; text-align: left; border: 1px solid #dee2e6;">选型理由</th>
+    </tr>
+    <tr>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-weight: 500;">前端</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">Vue 3 + Element Plus</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-size: 12px; color: #666;">组件丰富，文档完善，适合后台管理系统；Vue 3 组合式API逻辑更清晰</td>
+    </tr>
+    <tr style="background: #fff3e0;">
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-weight: 500;">后端</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-weight: 600; color: #e65100;">Python + FastAPI</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-size: 12px; color: #666;">✨ 高性能（媲美Node.js/Go）、自动API文档、类型提示、异步支持；开发者熟悉 Python 生态</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-weight: 500;">ORM</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">SQLAlchemy 2.0</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-size: 12px; color: #666;">Python 最强大的 ORM，支持异步、类型提示，2.0版本API更现代化</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-weight: 500;">数据库</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">PostgreSQL (SaaS) / SQLite (本地版)</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-size: 12px; color: #666;">PG功能强大、开源免费；SQLite零配置，适合本地单机版</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-weight: 500;">Excel处理</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-weight: 600; color: #2e7d32;">Pandas + OpenPyXL</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-size: 12px; color: #666;">✨ Python 数据处理黄金组合，对账单导出Excel格式统一、样式美观</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-weight: 500;">部署</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">Docker + Docker Compose</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6; font-size: 12px; color: #666;">一键部署，支持 SaaS 和本地部署两种模式</td>
+    </tr>
+  </table>
+
+  <h3 style="color: #333; border-bottom: 2px solid #6c757d; padding-bottom: 10px; margin-top: 30px;">
+    📁 推荐项目结构 (Python)
+  </h3>
+
+  <pre style="background: #263238; color: #aed581; padding: 15px; border-radius: 6px; font-size: 12px; line-height: 1.6; overflow-x: auto;">hardware-erp/
+├── backend/                    # Python FastAPI 后端
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── main.py            # FastAPI 应用入口
+│   │   ├── config.py          # 配置管理
+│   │   ├── database.py        # SQLAlchemy 数据库连接
+│   │   ├── models/            # 数据模型
+│   │   │   ├── __init__.py
+│   │   │   ├── customer.py    # 客户模型
+│   │   │   ├── product.py     # 商品模型
+│   │   │   ├── delivery_order.py  # 送货单模型
+│   │   │   └── ...
+│   │   ├── schemas/           # Pydantic 数据校验
+│   │   ├── api/               # API 路由
+│   │   │   ├── __init__.py
+│   │   │   ├── customers.py   # 客户接口
+│   │   │   ├── delivery_orders.py  # 送货单接口
+│   │   │   ├── statements.py  # 对账单接口
+│   │   │   └── ledger.py      # 往来账接口
+│   │   ├── services/          # 业务逻辑层
+│   │   │   ├── excel_export.py    # Excel导出（pandas）
+│   │   │   └── statement_service.py
+│   │   └── utils/             # 工具函数
+│   ├── alembic/               # 数据库迁移
+│   ├── tests/                 # 测试用例
+│   ├── requirements.txt       # 依赖清单
+│   ├── Dockerfile
+│   └── start.py               # 启动脚本
+│
+├── frontend/                  # Vue 3 前端
+│   ├── src/
+│   │   ├── components/        # 通用组件
+│   │   ├── views/             # 页面
+│   │   │   ├── delivery/      # 送货单
+│   │   │   ├── statement/     # 对账单
+│   │   │   └── ledger/        # 往来账
+│   │   ├── api/               # 接口封装
+│   │   ├── store/             # Pinia 状态管理
+│   │   └── router/              # Vue Router
+│   ├── package.json
+│   └── Dockerfile
+│
+├── docker-compose.yml         # 部署编排
+├── .env.example               # 环境变量示例
+└── README.md
+  </pre>
+
+  <h3 style="color: #333; border-bottom: 2px solid #6c757d; padding-bottom: 10px; margin-top: 30px;">
+    🔧 Python 核心依赖
+  </h3>
+
+  <div style="background: #263238; color: #aed581; padding: 15px; border-radius: 6px; font-size: 13px; line-height: 1.6;">
+# requirements.txt
+
+# Web 框架
+fastapi==0.104.1           # 高性能 Web 框架
+uvicorn[standard]==0.24.0  # ASGI 服务器
+python-multipart==0.0.6    # 表单/文件上传
+
+# 数据库
+sqlalchemy==2.0.23         # ORM
+alembic==1.12.1            # 数据库迁移
+psycopg2-binary==2.9.9     # PostgreSQL 驱动
+aiosqlite==0.19.0          # SQLite 异步驱动（本地版）
+
+# 数据处理/Excel
+pandas==2.1.3              # 数据处理
+openpyxl==3.1.2            # Excel 读写
+xlsxwriter==3.1.9          # Excel 格式化
+
+# 工具
+pydantic==2.5.2            # 数据校验
+pydantic-settings==2.1.0   # 配置管理
+python-jose[cryptography]==3.3.0  # JWT 认证
+passlib[bcrypt]==1.7.4     # 密码加密
+
+# 测试
+pytest==7.4.3
+pytest-asyncio==0.21.1
+httpx==0.25.2              # 异步 HTTP 客户端（测试）
+  </div>
+
+  <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 20px; border-radius: 4px; margin: 30px 0;">
+    <h4 style="margin: 0 0 12px 0; color: #2e7d32;">✅ 设计确认</h4>
+    <p style="margin: 0 0 15px 0; color: #555; line-height: 1.6;">
+      以上是基于 <strong>Python + FastAPI</strong> 后端的技术架构设计方案。相比 Node.js 版本，Python 版本在数据处理（pandas）和 Excel 导出方面更加得心应手，
+      而且 FastAPI 的性能完全不输 Node.js，还有自动生成 API 文档、类型提示等现代特性。
+    </p>
+    <p style="margin: 0; color: #555; font-weight: 500;">
+      请确认此设计方案，或提出修改意见，我将开始编写详细的设计文档。
+    </p>
+  </div>
+
+</div>
+
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f5; padding: 20px; margin: 0; }
+</style>

@@ -1,0 +1,122 @@
+<h2 style="text-align: center;">五金行业轻量对账+进销存系统</h2>
+<h3 style="text-align: center; color: #666; font-weight: 400;">完整设计方案 V1.0</h3>
+
+<div style="max-width: 900px; margin: 30px auto; background: #f8f9fa; padding: 30px; border-radius: 8px;">
+
+  <h3 style="color: #333; border-bottom: 2px solid #007bff; padding-bottom: 10px; margin-top: 0;">
+    📌 项目定位
+  </h3>
+
+  <table style="width: 100%; border-collapse: collapse; margin: 15px 0;">
+    <tr>
+      <td style="padding: 10px; background: #e3f2fd; font-weight: 500; width: 150px;">目标客户</td>
+      <td style="padding: 10px; background: white;">小微型五金商家（夫妻店、3-5人）</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; background: #e3f2fd; font-weight: 500;">部署方式</td>
+      <td style="padding: 10px; background: white;">SaaS为主，支持本地部署，数据可导出备份</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; background: #e3f2fd; font-weight: 500;">核心目标</td>
+      <td style="padding: 10px; background: white;">摆脱Excel手工录入，快速生成对账单，清晰管理客户往来账</td>
+    </tr>
+  </table>
+
+  <h3 style="color: #333; border-bottom: 2px solid #28a745; padding-bottom: 10px; margin-top: 30px;">
+    ✅ 第一版功能范围
+  </h3>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; margin: 15px 0;">
+
+    <div style="background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #007bff;">
+      <h4 style="margin: 0 0 10px 0; color: #007bff;">📝 送货单录入</h4>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #666;">
+        <li>客户信息自动补全</li>
+        <li>商品明细表格录入</li>
+        <li>支持历史记录复用</li>
+        <li>紧凑布局，一页完成</li>
+      </ul>
+    </div>
+
+    <div style="background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #28a745;">
+      <h4 style="margin: 0 0 10px 0; color: #28a745;">📊 对账单生成</h4>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #666;">
+        <li>按月筛选送货单</li>
+        <li>详细模式展示明细</li>
+        <li>支持多选/取消</li>
+        <li>导出Excel/PDF</li>
+      </ul>
+    </div>
+
+    <div style="background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #fd7e14;">
+      <h4 style="margin: 0 0 10px 0; color: #fd7e14;">💰 往来账管理</h4>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #666;">
+        <li>客户欠款总览</li>
+        <li>期初/本期/期末</li>
+        <li>欠款优先排序</li>
+        <li>快速生成对账单</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <h3 style="color: #333; border-bottom: 2px solid #dc3545; padding-bottom: 10px; margin-top: 30px;">
+    ❌ 第一版不做
+  </h3>
+
+  <div style="background: #fff3f3; padding: 15px; border-radius: 6px; border-left: 4px solid #dc3545; margin: 15px 0;">
+    <ul style="margin: 0; padding-left: 20px; color: #666;">
+      <li><strong>多仓库管理</strong> —— 只支持单一仓库</li>
+      <li><strong>生产/组装</strong> —— 来料加工、配件组装</li>
+      <li><strong>复杂权限</strong> —— 只区分老板/员工</li>
+      <li><strong>物流跟踪</strong> —— 发货、在途、签收状态</li>
+      <li><strong>客户分级/会员</strong> —— 基础信息即可</li>
+      <li><strong>库存预警/采购建议</strong> —— 后续版本</li>
+    </ul>
+  </div>
+
+  <h3 style="color: #333; border-bottom: 2px solid #6c757d; padding-bottom: 10px; margin-top: 30px;">
+    🏗️ 技术架构建议
+  </h3>
+
+  <table style="width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 13px;">
+    <tr style="background: #f8f9fa;">
+      <th style="padding: 10px; text-align: left; border: 1px solid #dee2e6;">层级</th>
+      <th style="padding: 10px; text-align: left; border: 1px solid #dee2e6;">推荐方案</th>
+      <th style="padding: 10px; text-align: left; border: 1px solid #dee2e6;">备选方案</th>
+    </tr>
+    <tr>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">前端</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">Vue 3 + Element Plus / Ant Design Vue</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">React + Ant Design</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">后端</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">Node.js + Express / NestJS</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">Python + FastAPI / Go + Gin</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">数据库</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">PostgreSQL / MySQL</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">SQLite (本地部署版)</td>
+    </tr>
+    <tr>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">部署</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">Docker + 云服务器 (SaaS)</td>
+      <td style="padding: 10px; border: 1px solid #dee2e6;">Electron / Tauri (本地版)</td>
+    </tr>
+  </table>
+
+  <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 15px; border-radius: 4px; margin: 25px 0;">
+    <h4 style="margin: 0 0 10px 0; color: #2e7d32;">✅ 设计确认</h4>
+    <p style="margin: 0; color: #555; line-height: 1.6;">
+      如果您对以上设计方案没有异议，我将开始编写详细的设计文档和实现计划。
+      您可以回复"确认"或提出修改意见。
+    </p>
+  </div>
+
+</div>
+
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f5; padding: 20px; }
+</style>

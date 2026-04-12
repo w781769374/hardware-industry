@@ -1,0 +1,133 @@
+<h2>客户往来账管理</h2>
+<p class="subtitle">一目了然查看所有客户的欠款情况，支持按时间段筛选和导出</p>
+
+<div class="mockup">
+  <div class="mockup-header">客户往来账总览</div>
+  <div class="mockup-body" style="font-family: system-ui; padding: 20px; background: #f8f9fa;">
+
+    <!-- 顶部统计卡片 -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
+      <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; border-radius: 8px; color: white;">
+        <div style="font-size: 13px; opacity: 0.9; margin-bottom: 5px;">客户总数</div>
+        <div style="font-size: 28px; font-weight: 600;">128</div>
+      </div>
+
+      <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); padding: 20px; border-radius: 8px; color: white;">
+        <div style="font-size: 13px; opacity: 0.9; margin-bottom: 5px;">欠款客户</div>
+        <div style="font-size: 28px; font-weight: 600;">32</div>
+      </div>
+
+      <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); padding: 20px; border-radius: 8px; color: white;">
+        <div style="font-size: 13px; opacity: 0.9; margin-bottom: 5px;">应收总额</div>
+        <div style="font-size: 24px; font-weight: 600;">¥186,580</div>
+      </div>
+
+      <div style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); padding: 20px; border-radius: 8px; color: white;">
+        <div style="font-size: 13px; opacity: 0.9; margin-bottom: 5px;">本月已收</div>
+        <div style="font-size: 24px; font-weight: 600;">¥45,200</div>
+      </div>
+    </div>
+
+    <!-- 筛选栏 -->
+    <div style="background: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+      <div style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 200px;">
+          <label style="display: block; font-size: 12px; color: #666; margin-bottom: 4px;">搜索客户</label>
+          <input type="text" placeholder="输入客户名称或编号" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+        </div>
+
+        <div style="min-width: 150px;">
+          <label style="display: block; font-size: 12px; color: #666; margin-bottom: 4px;">欠款状态</label>
+          <select style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; background: white;">
+            <option value="all">全部</option>
+            <option value="arrear" selected>有欠款</option>
+            <option value="clear">无欠款</option>
+          </select>
+        </div>
+
+        <div style="min-width: 100px;">
+          <button style="width: 100%; padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; font-size: 14px; cursor: pointer;">🔍 查询</button>
+        </div>
+
+        <div style="min-width: 100px;">
+          <button style="width: 100%; padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 4px; font-size: 14px; cursor: pointer;">📥 导出</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 客户往来账表格 -->
+    <div style="background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden;">
+      <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+        <thead>
+          <tr style="background: #f8f9fa;">
+            <th style="padding: 12px 10px; text-align: left; border-bottom: 1px solid #dee2e6;">客户名称</th>
+            <th style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #dee2e6; width: 110px;">期初欠款</th>
+            <th style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #dee2e6; width: 110px;">本月应收</th>
+            <th style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #dee2e6; width: 110px;">本月已收</th>
+            <th style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #dee2e6; width: 110px;">期末欠款</th>
+            <th style="padding: 12px 10px; text-align: center; border-bottom: 1px solid #dee2e6; width: 120px;">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="padding: 12px 10px; border-bottom: 1px solid #eee;">
+              <div style="font-weight: 500;">东莞市讯宝电子科技有限公司</div>
+              <div style="font-size: 12px; color: #999; margin-top: 2px;">联系人：张先生 138-0013-8000</div>
+            </td>
+            <td style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #eee;">¥12,580.00</td>
+            <td style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #eee; color: #dc3545;">¥45,680.00</td>
+            <td style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #eee; color: #28a745;">¥30,000.00</td>
+            <td style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #eee; font-weight: 600; color: #dc3545;">¥28,260.00</td>
+            <td style="padding: 12px 10px; text-align: center; border-bottom: 1px solid #eee;">
+              <button style="padding: 4px 8px; background: #007bff; color: white; border: none; border-radius: 3px; font-size: 12px; cursor: pointer; margin-right: 4px;">明细</button>
+              <button style="padding: 4px 8px; background: #28a745; color: white; border: none; border-radius: 3px; font-size: 12px; cursor: pointer;">对账</button>
+            </td>
+          </tr>
+          <tr style="background: #fafbfc;">
+            <td style="padding: 12px 10px; border-bottom: 1px solid #eee;">
+              <div style="font-weight: 500;">东莞伟创力五金制品厂</div>
+              <div style="font-size: 12px; color: #999; margin-top: 2px;">联系人：李经理 139-1234-5678</div>
+            </td>
+            <td style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #eee;">¥5,000.00</td>
+            <td style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #eee; color: #dc3545;">¥18,500.00</td>
+            <td style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #eee; color: #28a745;">¥10,000.00</td>
+            <td style="padding: 12px 10px; text-align: right; border-bottom: 1px solid #eee; font-weight: 600; color: #dc3545;">¥13,500.00</td>
+            <td style="padding: 12px 10px; text-align: center; border-bottom: 1px solid #eee;">
+              <button style="padding: 4px 8px; background: #007bff; color: white; border: none; border-radius: 3px; font-size: 12px; cursor: pointer; margin-right: 4px;">明细</button>
+              <button style="padding: 4px 8px; background: #28a745; color: white; border: none; border-radius: 3px; font-size: 12px; cursor: pointer;">对账</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="balance-first" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>欠款优先排序（推荐）</h3>
+      <p>如上所示，表格按"期末欠款"金额从大到小排序，欠款多的客户排在最前面。老板打开页面第一眼就能看到谁欠钱最多，方便催款。</p>
+    </div>
+  </div>
+  <div class="option" data-choice="name-sort" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>按客户名称排序</h3>
+      <p>按客户名称拼音/字母顺序排序，方便查找特定客户。配合搜索框使用，适合客户数量多、需要快速定位的场景。</p>
+    </div>
+  </div>
+  <div class="option" data-choice="recent-transaction" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>按最近交易排序</h3>
+      <p>最近有送货或收款的客户排在前面。突出显示活跃客户，避免长期未往来的客户占用前排位置。</p>
+    </div>
+  </div>
+</div>
+
+<p style="margin-top: 20px; color: #666; font-size: 14px;">
+  提示：这是客户往来账管理页面的设计。上方统计卡片展示了整体数据，表格展示每个客户的欠款明细。请选择排序方式。
+</p>

@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip install:*)",
+      "Bash(python3 -c \"import pandas as pd; df = pd.read_excel\\('副本讯宝送货单2026.xlsx', sheet_name=None\\); print\\('Sheets:', list\\(df.keys\\(\\)\\)\\); [print\\(f'\\\\\\\\n=== {s} ==='\\); print\\(df[s].head\\(20\\).to_string\\(\\)\\) for s in list\\(df.keys\\(\\)\\)[:3]]\")",
+      "Bash(python3:*)",
+      "Bash(pip list:*)",
+      "Bash(python:*)",
+      "Bash(bash:*)",
+      "Bash(xargs cat:*)",
+      "Bash(ls:*)",
+      "Bash(tasklist)",
+      "Bash(curl -s http://localhost:8080)",
+      "Bash(curl -s http://localhost:3000)",
+      "Bash(cat /e/workspace/hardware-industry/.superpowers/brainstorm/*/state/server-info)",
+      "Bash(find:*)",
+      "Bash(curl -s http://localhost:9999)",
+      "Bash(git init:*)",
+      "Bash(git config:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git checkout:*)",
+      "Bash(git check-ignore:*)",
+      "Bash(git worktree:*)"
+    ]
+  },
+  "enabledPlugins": {
+    "superpowers@superpowers-marketplace": true
+  }
+}
