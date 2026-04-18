@@ -382,10 +382,243 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 ✅ 设计文档已编写完成
 ✅ 实现计划框架已准备就绪
 
-**下一步:**
+---
 
-如果您希望我开始实施这个项目，我可以：
-1. 使用 `superpowers:subagent-driven-development` 开始按任务逐步开发
-2. 或者使用 `superpowers:executing-plans` 批量执行任务
+## Phase 2: 数据层和 API 开发 (M2)
 
-请告诉我您希望如何进行？
+#### Task 3: 创建 Pydantic Schemas
+
+**目标**: 创建数据验证和序列化的 Pydantic Schema
+
+**Files:**
+- Create: `backend/app/schemas/__init__.py`
+- Create: `backend/app/schemas/base.py`
+- Create: `backend/app/schemas/customer.py`
+- Create: `backend/app/schemas/product.py`
+- Create: `backend/app/schemas/supplier.py`
+- Create: `backend/app/schemas/delivery_order.py`
+- Create: `backend/app/schemas/statement.py`
+- Create: `backend/app/schemas/inventory.py`
+
+**Steps:**
+- [ ] **Step 1: 创建基础 Schema**
+  - `BaseSchema`: 包含 id, created_at, updated_at
+  - `BaseCreateSchema`: 用于创建操作的基类
+  - `BaseUpdateSchema`: 用于更新操作的基类
+
+- [ ] **Step 2: 创建 Customer Schema**
+  - `CustomerBase`: 客户基础字段
+  - `CustomerCreate`: 创建客户
+  - `CustomerUpdate`: 更新客户
+  - `CustomerInDB`: 数据库中的客户
+  - `CustomerResponse`: 客户响应
+
+- [ ] **Step 3: 创建 Product Schema**
+  - `ProductBase`: 产品基础字段
+  - `ProductCreate`, `ProductUpdate`, `ProductResponse`
+
+- [ ] **Step 4: 创建 Supplier Schema**
+  - `SupplierBase`: 供应商基础字段
+  - `SupplierCreate`, `SupplierUpdate`, `SupplierResponse`
+
+- [ ] **Step 5: 创建 DeliveryOrder Schema**
+  - `DeliveryOrderItemBase`: 送货单明细
+  - `DeliveryOrderItemCreate`, `DeliveryOrderItemResponse`
+  - `DeliveryOrderBase`: 送货单基础
+  - `DeliveryOrderCreate`, `DeliveryOrderUpdate`, `DeliveryOrderResponse`
+  - `DeliveryOrderWithItems`: 包含明细的送货单
+
+- [ ] **Step 6: 创建 Statement Schema**
+  - `StatementBase`: 对账单基础
+  - `StatementCreate`, `StatementUpdate`, `StatementResponse`
+
+- [ ] **Step 7: 创建 Inventory Schema**
+  - `InventoryBase`: 库存基础
+  - `InventoryCreate`, `InventoryUpdate`, `InventoryResponse`
+
+---
+
+#### Task 4: 创建 API Routes
+
+**目标**: 创建 FastAPI 路由端点
+
+**Files:**
+- Create: `backend/app/api/__init__.py`
+- Create: `backend/app/api/deps.py` (依赖注入)
+- Create: `backend/app/api/customers.py`
+- Create: `backend/app/api/products.py`
+- Create: `backend/app/api/suppliers.py`
+- Create: `backend/app/api/delivery_orders.py`
+- Create: `backend/app/api/statements.py`
+- Create: `backend/app/api/inventory.py`
+- Create: `backend/app/api/ledger.py`
+
+**Steps:**
+- [ ] **Step 1: 创建依赖注入模块 (`api/deps.py`)**
+  - `get_db()`: 获取数据库会话
+  - `get_current_user()`: 获取当前用户（预留）
+
+- [ ] **Step 2: 创建 Customers API**
+  - `GET /api/customers`: 获取客户列表（支持分页、搜索）
+  - `POST /api/customers`: 创建客户
+  - `GET /api/customers/{id}`: 获取客户详情
+  - `PUT /api/customers/{id}`: 更新客户
+  - `DELETE /api/customers/{id}`: 删除客户
+  - `GET /api/customers/search`: 搜索客户（自动补全）
+
+- [ ] **Step 3: 创建 Products API**
+  - `GET /api/products`: 获取产品列表
+  - `POST /api/products`: 创建产品
+  - `GET /api/products/{id}`: 获取产品详情
+  - `PUT /api/products/{id}`: 更新产品
+  - `DELETE /api/products/{id}`: 删除产品
+  - `GET /api/products/search`: 搜索产品
+
+- [ ] **Step 4: 创建 Suppliers API**
+  - `GET /api/suppliers`: 获取供应商列表
+  - `POST /api/suppliers`: 创建供应商
+  - `GET /api/suppliers/{id}`: 获取供应商详情
+  - `PUT /api/suppliers/{id}`: 更新供应商
+  - `DELETE /api/suppliers/{id}`: 删除供应商
+
+- [ ] **Step 5: 创建 Delivery Orders API**
+  - `GET /api/delivery-orders`: 获取送货单列表
+  - `POST /api/delivery-orders`: 创建送货单
+  - `GET /api/delivery-orders/{id}`: 获取送货单详情
+  - `PUT /api/delivery-orders/{id}`: 更新送货单
+  - `DELETE /api/delivery-orders/{id}`: 删除送货单
+  - `POST /api/delivery-orders/{id}/submit`: 提交送货单
+  - `GET /api/delivery-orders/customer/{customer_id}`: 获取客户的送货单
+
+- [ ] **Step 6: 创建 Statements API**
+  - `GET /api/statements`: 获取对账单列表
+  - `POST /api/statements`: 创建对账单
+  - `GET /api/statements/{id}`: 获取对账单详情
+  - `PUT /api/statements/{id}`: 更新对账单
+  - `DELETE /api/statements/{id}`: 删除对账单
+  - `POST /api/statements/{id}/export-excel`: 导出 Excel 对账单
+  - `POST /api/statements/preview`: 预览对账单
+
+- [ ] **Step 7: 创建 Inventory API**
+  - `GET /api/inventory`: 获取库存列表
+  - `POST /api/inventory`: 创建库存记录
+  - `GET /api/inventory/{id}`: 获取库存详情
+  - `PUT /api/inventory/{id}`: 更新库存
+  - `GET /api/inventory/product/{product_id}`: 获取产品库存
+  - `GET /api/inventory/low-stock`: 获取低库存预警
+
+- [ ] **Step 8: 创建 Ledger API (往来账)**
+  - `GET /api/ledger/summary`: 获取客户欠款总览
+  - `GET /api/ledger/{customer_id}`: 获取单个客户往来账明细
+  - `GET /api/ledger/export`: 导出往来账 Excel
+
+---
+
+## Phase 3: 业务逻辑实现 (M3)
+
+#### Task 5: 创建业务逻辑 Services
+
+**目标**: 实现业务逻辑层，包括复杂的业务规则处理
+
+**Files:**
+- Create: `backend/app/services/__init__.py`
+- Create: `backend/app/services/customer_service.py`
+- Create: `backend/app/services/delivery_order_service.py`
+- Create: `backend/app/services/statement_service.py`
+- Create: `backend/app/services/inventory_service.py`
+- Create: `backend/app/services/ledger_service.py`
+- Create: `backend/app/services/excel_service.py`
+
+**Steps:**
+- [ ] **Step 1: 创建 Customer Service**
+  - 客户 CRUD 操作
+  - 客户搜索和筛选
+  - 客户统计信息
+
+- [ ] **Step 2: 创建 DeliveryOrder Service**
+  - 送货单 CRUD 操作
+  - 送货单状态管理
+  - 送货单号自动生成
+  - 送货单明细处理
+
+- [ ] **Step 3: 创建 Statement Service**
+  - 对账单生成逻辑
+  - 按月筛选送货单
+  - 对账单状态管理
+
+- [ ] **Step 4: 创建 Inventory Service**
+  - 库存 CRUD 操作
+  - 库存更新逻辑
+  - 低库存预警
+
+- [ ] **Step 5: 创建 Ledger Service**
+  - 往来账计算逻辑
+  - 期初/本期/期末欠款计算
+  - 客户欠款排序
+
+- [ ] **Step 6: 创建 Excel Service**
+  - 对账单 Excel 导出
+  - 往来账 Excel 导出
+  - Excel 样式设置
+
+---
+
+## Phase 4: 完善和优化 (M4)
+
+#### Task 6: 添加测试和文档
+
+**Files:**
+- Create: `backend/tests/__init__.py`
+- Create: `backend/tests/conftest.py`
+- Create: `backend/tests/test_customers.py`
+- Create: `backend/tests/test_delivery_orders.py`
+- Create: `backend/tests/test_statements.py`
+
+**Steps:**
+- [ ] **Step 1: 配置测试环境**
+  - 创建 pytest 配置
+  - 创建测试数据库配置
+  - 创建 fixtures
+
+- [ ] **Step 2: 编写 API 测试**
+  - 客户 API 测试
+  - 送货单 API 测试
+  - 对账单 API 测试
+
+---
+
+#### Task 7: 项目部署配置
+
+**Files:**
+- Create: `backend/.dockerignore`
+- Create: `.github/workflows/ci.yml`
+
+**Steps:**
+- [ ] **Step 1: 完善 Docker 配置**
+  - 优化 Dockerfile
+  - 创建 .dockerignore
+  - 配置 docker-compose 生产环境
+
+- [ ] **Step 2: 创建 CI/CD 配置**
+  - 创建 GitHub Actions 工作流
+  - 配置自动化测试
+  - 配置自动化部署
+
+---
+
+## 总体进度追踪
+
+### 已完成 ✅
+- [x] Task 1: 项目初始化和基础配置
+- [x] Task 2: 创建数据库模型
+
+### 待完成 📝
+- [ ] Task 3: 创建 Pydantic Schemas
+- [ ] Task 4: 创建 API Routes
+- [ ] Task 5: 创建业务逻辑 Services
+- [ ] Task 6: 添加测试和文档
+- [ ] Task 7: 项目部署配置
+
+---
+
+**总计**: 7 个任务 | 已完成: 2 个 | 待完成: 5 个

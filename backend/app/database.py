@@ -10,13 +10,9 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import declarative_base
 
 from app.config import get_settings
-
-# 创建声明性基类
-# 所有模型类都将继承此类
-Base = declarative_base()
+from app.models.base import Base
 
 
 class DatabaseManager:

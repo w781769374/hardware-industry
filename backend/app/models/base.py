@@ -1,10 +1,11 @@
+# -*- coding: utf-8 -*-
 """
 基础模型模块
 提供所有数据库模型的基类
 """
 from datetime import datetime
 from sqlalchemy import Column, Integer, DateTime, event
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import declarative_base
 
 # 创建基础类
 Base = declarative_base()

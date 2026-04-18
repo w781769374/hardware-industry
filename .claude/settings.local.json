@@ -24,7 +24,13 @@
       "Bash(git worktree:*)",
       "Bash(alembic init:*)",
       "Bash(alembic revision:*)",
-      "Bash(dir /b alembic\\\\versions)"
+      "Bash(dir /b alembic\\\\versions)",
+      "Bash(wc:*)",
+      "Read(//e/workspace/**)",
+      "Bash(mkdir -p /workspace/tasks)",
+      "Bash(cat)",
+      "Read(//workspace/tasks/**)",
+      "mcp__memory__create_entities"
     ]
   },
   "enabledPlugins": {

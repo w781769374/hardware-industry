@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api import api_router
 from app.config import get_settings
 from app.database import db_manager, init_db
 
@@ -92,8 +93,8 @@ def create_application() -> FastAPI:
         - **报表统计**: 销售报表、库存报表、财务报表
         """,
         version=settings.app_version,
-        docs_url="/docs" if settings.debug else None,
-        redoc_url="/redoc" if settings.debug else None,
+        docs_url="/docs" if (settings.debug or settings.is_development()) else None,
+        redoc_url="/redoc" if (settings.debug or settings.is_development()) else None,
         openapi_url="/openapi.json",
         lifespan=lifespan,
     )
@@ -106,6 +107,8 @@ def create_application() -> FastAPI:
         allow_methods=settings.cors_allow_methods,
         allow_headers=settings.cors_allow_headers,
     )
+
+    app.include_router(api_router, prefix="/api")
 
     # 注册根路由
     @app.get("/", tags=["Health"])

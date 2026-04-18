@@ -1,8 +1,10 @@
+# -*- coding: utf-8 -*-
 """
 数据库模型定义
 包含所有业务实体模型
 """
 from datetime import datetime
+from decimal import Decimal
 from typing import Optional, List, TYPE_CHECKING
 from sqlalchemy import (
     Column, Integer, String, Numeric, DateTime, Boolean,
@@ -17,14 +19,21 @@ class Customer(BaseModel):
     __tablename__ = 'customers'
 
     # 基本信息
-    name = Column(String(100), nullable=False, comment='客户名称')
-    contact_person = Column(String(50), nullable=True, comment='联系人')
-    phone = Column(String(20), nullable=True, comment='联系电话')
-    address = Column(Text, nullable=True, comment='地址')
-    tax_number = Column(String(50), nullable=True, comment='税号')
+    name: Mapped[str] = mapped_column(String(100), nullable=False, comment='客户名称')
+    code: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, unique=True, comment='客户编码')
+    contact_person: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='联系人')
+    phone: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, comment='联系电话')
+    address: Mapped[Optional[str]] = mapped_column(Text, nullable=True, comment='地址')
+    email: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, comment='邮箱')
+    tax_number: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='税号')
+    bank_name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, comment='开户行')
+    bank_account: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='银行账号')
+    credit_limit: Mapped[Optional[Decimal]] = mapped_column(Numeric(15, 2), nullable=True, comment='信用额度')
+    payment_terms: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, comment='付款条件')
+    remark: Mapped[Optional[str]] = mapped_column(Text, nullable=True, comment='备注')
 
     # 状态
-    is_active = Column(Boolean, default=True, nullable=False, comment='是否启用')
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, comment='是否启用')
 
     # 关系
     delivery_orders: Mapped[List['DeliveryOrder']] = relationship(
@@ -37,6 +46,7 @@ class Customer(BaseModel):
     # 索引
     __table_args__ = (
         Index('idx_customer_name', 'name'),
+        Index('idx_customer_code', 'code'),
         Index('idx_customer_active', 'is_active'),
     )
 
@@ -51,10 +61,17 @@ class Customer(BaseModel):
         base = super().to_dict()
         base.update({
             'name': self.name,
+            'code': self.code,
             'contact_person': self.contact_person,
             'phone': self.phone,
             'address': self.address,
+            'email': self.email,
             'tax_number': self.tax_number,
+            'bank_name': self.bank_name,
+            'bank_account': self.bank_account,
+            'credit_limit': float(self.credit_limit) if self.credit_limit is not None else None,
+            'payment_terms': self.payment_terms,
+            'remark': self.remark,
             'is_active': self.is_active,
         })
         return base
@@ -65,18 +82,16 @@ class Supplier(BaseModel):
     __tablename__ = 'suppliers'
 
     # 基本信息
-    name = Column(String(100), nullable=False, comment='供应商名称')
-    contact_person = Column(String(50), nullable=True, comment='联系人')
-    phone = Column(String(20), nullable=True, comment='联系电话')
-    address = Column(Text, nullable=True, comment='地址')
+    name: Mapped[str] = mapped_column(String(100), nullable=False, comment='供应商名称')
+    contact_person: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='联系人')
+    phone: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, comment='联系电话')
+    address: Mapped[Optional[str]] = mapped_column(Text, nullable=True, comment='地址')
 
     # 状态
-    is_active = Column(Boolean, default=True, nullable=False, comment='是否启用')
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, comment='是否启用')
 
     # 关系
-    products: Mapped[List['Product']] = relationship(
-        'Product', back_populates='default_supplier', lazy='dynamic'
-    )
+    products: Mapped[List['Product']] = relationship('Product', back_populates='default_supplier', lazy='dynamic')
 
     # 索引
     __table_args__ = (
@@ -108,25 +123,25 @@ class Product(BaseModel):
     __tablename__ = 'products'
 
     # 基本信息
-    name = Column(String(200), nullable=False, comment='产品名称')
-    category = Column(String(50), nullable=True, comment='分类')
-    specification = Column(String(200), nullable=True, comment='规格型号')
-    unit = Column(String(20), nullable=False, default='件', comment='单位')
+    name: Mapped[str] = mapped_column(String(200), nullable=False, comment='产品名称')
+    category: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='分类')
+    specification: Mapped[Optional[str]] = mapped_column(String(200), nullable=True, comment='规格型号')
+    unit: Mapped[str] = mapped_column(String(20), nullable=False, default='件', comment='单位')
 
     # 价格
-    purchase_price = Column(Numeric(15, 2), nullable=True, comment='采购价')
-    selling_price = Column(Numeric(15, 2), nullable=True, comment='销售价')
+    purchase_price: Mapped[Optional[Decimal]] = mapped_column(Numeric(15, 2), nullable=True, comment='采购价')
+    selling_price: Mapped[Optional[Decimal]] = mapped_column(Numeric(15, 2), nullable=True, comment='销售价')
 
     # 默认供应商
-    default_supplier_id = Column(Integer, ForeignKey('suppliers.id'), nullable=True, comment='默认供应商ID')
+    default_supplier_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('suppliers.id'), nullable=True, comment='默认供应商ID')
 
     # 状态
-    is_active = Column(Boolean, default=True, nullable=False, comment='是否启用')
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, comment='是否启用')
 
     # 关系
-    default_supplier: Optional['Supplier'] = relationship('Supplier', back_populates='products')
-    inventory_items: List['Inventory'] = relationship('Inventory', back_populates='product', lazy='dynamic')
-    delivery_items: List['DeliveryOrderItem'] = relationship('DeliveryOrderItem', back_populates='product', lazy='dynamic')
+    default_supplier: Mapped[Optional['Supplier']] = relationship('Supplier', back_populates='products')
+    inventory_items: Mapped[List['Inventory']] = relationship('Inventory', back_populates='product', lazy='dynamic')
+    delivery_items: Mapped[List['DeliveryOrderItem']] = relationship('DeliveryOrderItem', back_populates='product', lazy='dynamic')
 
     # 索引
     __table_args__ = (
@@ -168,21 +183,21 @@ class Inventory(BaseModel):
     __tablename__ = 'inventory'
 
     # 关联产品
-    product_id = Column(Integer, ForeignKey('products.id'), nullable=False, unique=True, comment='产品ID')
+    product_id: Mapped[int] = mapped_column(Integer, ForeignKey('products.id'), nullable=False, unique=True, comment='产品ID')
 
     # 库存信息
-    quantity = Column(Numeric(15, 3), nullable=False, default=0, comment='当前库存数量')
-    location = Column(String(100), nullable=True, comment='存放位置')
+    quantity: Mapped[Decimal] = mapped_column(Numeric(15, 3), nullable=False, default=0, comment='当前库存数量')
+    location: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, comment='存放位置')
 
     # 库存预警
-    min_quantity = Column(Numeric(15, 3), nullable=True, comment='最小库存量')
-    max_quantity = Column(Numeric(15, 3), nullable=True, comment='最大库存量')
+    min_quantity: Mapped[Optional[Decimal]] = mapped_column(Numeric(15, 3), nullable=True, comment='最小库存量')
+    max_quantity: Mapped[Optional[Decimal]] = mapped_column(Numeric(15, 3), nullable=True, comment='最大库存量')
 
     # 最后更新时间
-    last_updated = Column(DateTime, nullable=False, default=datetime.utcnow, comment='最后更新时间')
+    last_updated: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, comment='最后更新时间')
 
     # 关系
-    product: 'Product' = relationship('Product', back_populates='inventory_items')
+    product: Mapped['Product'] = relationship('Product', back_populates='inventory_items')
 
     # 索引
     __table_args__ = (
@@ -233,30 +248,30 @@ class DeliveryOrder(BaseModel):
     __tablename__ = 'delivery_orders'
 
     # 单号（唯一）
-    order_no = Column(String(50), nullable=False, unique=True, comment='送货单号')
+    order_no: Mapped[str] = mapped_column(String(50), nullable=False, unique=True, comment='送货单号')
 
     # 关联客户
-    customer_id = Column(Integer, ForeignKey('customers.id'), nullable=False, comment='客户ID')
+    customer_id: Mapped[int] = mapped_column(Integer, ForeignKey('customers.id'), nullable=False, comment='客户ID')
 
     # 日期信息
-    order_date = Column(DateTime, nullable=False, default=datetime.utcnow, comment='订单日期')
-    delivery_date = Column(DateTime, nullable=True, comment='实际送货日期')
+    order_date: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, comment='订单日期')
+    delivery_date: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, comment='实际送货日期')
 
     # 状态: pending(待处理), processing(处理中), delivered(已送货), cancelled(已取消)
-    status = Column(String(20), nullable=False, default='pending', comment='状态')
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default='pending', comment='状态')
 
     # 金额
-    total_amount = Column(Numeric(15, 2), nullable=False, default=0, comment='总金额')
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='总金额')
 
     # 创建人
-    created_by = Column(String(50), nullable=True, comment='创建人')
+    created_by: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='创建人')
 
     # 备注
-    remark = Column(Text, nullable=True, comment='备注')
+    remark: Mapped[Optional[str]] = mapped_column(Text, nullable=True, comment='备注')
 
     # 关系
-    customer: 'Customer' = relationship('Customer', back_populates='delivery_orders')
-    items: List['DeliveryOrderItem'] = relationship(
+    customer: Mapped['Customer'] = relationship('Customer', back_populates='delivery_orders')
+    items: Mapped[List['DeliveryOrderItem']] = relationship(
         'DeliveryOrderItem', back_populates='delivery_order', lazy='dynamic',
         cascade='all, delete-orphan'
     )
@@ -310,26 +325,26 @@ class DeliveryOrderItem(BaseModel):
     __tablename__ = 'delivery_order_items'
 
     # 关联送货单
-    delivery_order_id = Column(Integer, ForeignKey('delivery_orders.id'), nullable=False, comment='送货单ID')
+    delivery_order_id: Mapped[int] = mapped_column(Integer, ForeignKey('delivery_orders.id'), nullable=False, comment='送货单ID')
 
     # 关联产品
-    product_id = Column(Integer, ForeignKey('products.id'), nullable=False, comment='产品ID')
+    product_id: Mapped[int] = mapped_column(Integer, ForeignKey('products.id'), nullable=False, comment='产品ID')
 
     # 数量
-    quantity = Column(Numeric(15, 3), nullable=False, comment='数量')
+    quantity: Mapped[Decimal] = mapped_column(Numeric(15, 3), nullable=False, comment='数量')
 
     # 单价
-    unit_price = Column(Numeric(15, 2), nullable=False, comment='单价')
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, comment='单价')
 
     # 金额（计算字段）
-    amount = Column(Numeric(15, 2), nullable=False, comment='金额')
+    amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, comment='金额')
 
     # 备注
-    remark = Column(Text, nullable=True, comment='备注')
+    remark: Mapped[Optional[str]] = mapped_column(Text, nullable=True, comment='备注')
 
     # 关系
-    delivery_order: 'DeliveryOrder' = relationship('DeliveryOrder', back_populates='items')
-    product: 'Product' = relationship('Product', back_populates='delivery_items')
+    delivery_order: Mapped['DeliveryOrder'] = relationship('DeliveryOrder', back_populates='items')
+    product: Mapped['Product'] = relationship('Product', back_populates='delivery_items')
 
     # 索引
     __table_args__ = (
@@ -382,30 +397,30 @@ class Statement(BaseModel):
     __tablename__ = 'statements'
 
     # 单号（唯一）
-    statement_no = Column(String(50), nullable=False, unique=True, comment='对账单号')
+    statement_no: Mapped[str] = mapped_column(String(50), nullable=False, unique=True, comment='对账单号')
 
     # 关联客户
-    customer_id = Column(Integer, ForeignKey('customers.id'), nullable=False, comment='客户ID')
+    customer_id: Mapped[int] = mapped_column(Integer, ForeignKey('customers.id'), nullable=False, comment='客户ID')
 
     # 对账期间
-    period_start = Column(DateTime, nullable=False, comment='对账开始日期')
-    period_end = Column(DateTime, nullable=False, comment='对账结束日期')
+    period_start: Mapped[datetime] = mapped_column(DateTime, nullable=False, comment='对账开始日期')
+    period_end: Mapped[datetime] = mapped_column(DateTime, nullable=False, comment='对账结束日期')
 
     # 金额
-    total_amount = Column(Numeric(15, 2), nullable=False, default=0, comment='总金额')
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='总金额')
 
     # 状态: draft(草稿), confirmed(已确认), paid(已付款)
-    status = Column(String(20), nullable=False, default='draft', comment='状态')
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default='draft', comment='状态')
 
     # 确认日期
-    confirmed_at = Column(DateTime, nullable=True, comment='确认时间')
-    confirmed_by = Column(String(50), nullable=True, comment='确认人')
+    confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, comment='确认时间')
+    confirmed_by: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='确认人')
 
     # 备注
-    remark = Column(Text, nullable=True, comment='备注')
+    remark: Mapped[Optional[str]] = mapped_column(Text, nullable=True, comment='备注')
 
     # 关系
-    customer: 'Customer' = relationship('Customer', back_populates='statements')
+    customer: Mapped['Customer'] = relationship('Customer', back_populates='statements')
 
     # 索引
     __table_args__ = (
