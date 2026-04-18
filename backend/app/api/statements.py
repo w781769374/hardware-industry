@@ -33,8 +33,8 @@ async def list_statements(
     year: Optional[int] = Query(None, description="年份"),
     month: Optional[int] = Query(None, ge=1, le=12, description="月份"),
     status: Optional[str] = Query(None, description="状态: draft/confirmed/sent/settled"),
-    start_date: Optional[date] = Query(None, description="开始日期"),
-    end_date: Optional[date] = Query(None, description="结束日期"),
+    period_start: Optional[date] = Query(None, description="开始日期"),
+    period_end: Optional[date] = Query(None, description="结束日期"),
     keyword: Optional[str] = Query(None, description="搜索关键词"),
     db: AsyncSession = Depends(get_db)
 ):
@@ -55,11 +55,11 @@ async def list_statements(
     if status:
         conditions.append(Statement.status == status)
 
-    if start_date:
-        conditions.append(Statement.start_date >= start_date)
+    if period_start:
+        conditions.append(Statement.period_start >= period_start)
 
-    if end_date:
-        conditions.append(Statement.end_date <= end_date)
+    if period_end:
+        conditions.append(Statement.period_end <= period_end)
 
     if keyword:
         keyword_filter = or_(

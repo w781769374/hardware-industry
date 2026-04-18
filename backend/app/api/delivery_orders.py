@@ -176,9 +176,13 @@ async def get_delivery_order(
     """
     获取送货单详情（包含明细）
     """
-    order = await db.scalar(
-        select(DeliveryOrder).where(DeliveryOrder.id == order_id)
+    # 使用 selectinload 预加载 items 关系
+    result = await db.execute(
+        select(DeliveryOrder)
+        .options(selectinload(DeliveryOrder.items))
+        .where(DeliveryOrder.id == order_id)
     )
+    order = result.scalar_one_or_none()
 
     if not order:
         raise HTTPException(
@@ -186,43 +190,8 @@ async def get_delivery_order(
             detail=f"送货单ID {order_id} 不存在"
         )
 
-    # 加载明细
-    items_result = await db.execute(
-        select(DeliveryOrderItem).where(DeliveryOrderItem.delivery_order_id == order_id)
-    )
-    items = items_result.scalars().all()
-
-    # 构建响应
-    order_dict = {
-        "id": order.id,
-        "order_no": order.order_no,
-        "customer_id": order.customer_id,
-        "order_date": order.order_date,
-        "delivery_date": order.delivery_date,
-        "status": order.status,
-        "total_amount": order.total_amount,
-        "remark": order.remark,
-        "created_by": order.created_by,
-        "created_at": order.created_at,
-        "updated_at": order.updated_at,
-        "items": [
-            {
-                "id": item.id,
-                "delivery_order_id": item.delivery_order_id,
-                "product_id": item.product_id,
-                "product": item.product.to_dict() if item.product else None,
-                "quantity": float(item.quantity),
-                "unit_price": float(item.unit_price),
-                "amount": float(item.amount),
-                "remark": item.remark,
-                "created_at": item.created_at,
-                "updated_at": item.updated_at
-            }
-            for item in items
-        ]
-    }
-
-    return DeliveryOrderWithItems(**order_dict)
+    # 直接返回 order 对象，让 Pydantic 处理序列化
+    return order
 
 
 @router.put("/{order_id}", response_model=DeliveryOrderWithItems)

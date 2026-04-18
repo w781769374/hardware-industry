@@ -48,10 +48,61 @@ class StatementBase(BaseSchema):
     """对账单基础 Schema"""
     customer_id: int = Field(..., description="客户ID")
     statement_no: Optional[str] = Field(None, max_length=50, description="对账单号")
-    start_date: date = Field(..., description="开始日期")
-    end_date: date = Field(..., description="结束日期")
-    year: int = Field(..., description="年份")
-    month: int = Field(..., ge=1, le=12, description="月份")
+    period_start: date = Field(..., description="开始日期")
+    period_end: date = Field(..., description="结束日期")
+    year: Optional[int] = Field(None, description="年份")
+    month: Optional[int] = Field(None, ge=1, le=12, description="月份")
+
+    @model_validator(mode='before')
+    @classmethod
+    def calculate_year_month(cls, data):
+        """自动从 period_start 计算 year 和 month"""
+        if isinstance(data, dict):
+            # 如果提供了 period_start 但没有 year/month，自动计算
+            period_start = data.get('period_start')
+            if period_start and 'year' not in data:
+                if isinstance(period_start, str):
+                    # 解析 ISO 格式日期
+                    try:
+                        from datetime import datetime
+                        dt = datetime.fromisoformat(period_start.replace('Z', '+00:00').replace('+00:00', ''))
+                        data['year'] = dt.year
+                    except:
+                        pass
+                elif hasattr(period_start, 'year'):
+                    data['year'] = period_start.year
+
+            if period_start and 'month' not in data:
+                if isinstance(period_start, str):
+                    try:
+                        from datetime import datetime
+                        dt = datetime.fromisoformat(period_start.replace('Z', '+00:00').replace('+00:00', ''))
+                        data['month'] = dt.month
+                    except:
+                        pass
+                elif hasattr(period_start, 'month'):
+                    data['month'] = period_start.month
+        return data
+
+    @field_validator('period_start', 'period_end', mode='before')
+    @classmethod
+    def parse_date(cls, value):
+        """解析多种日期格式"""
+        if value is None:
+            return None
+        if isinstance(value, date) and not isinstance(value, datetime):
+            return value
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, str):
+            try:
+                if 'T' in value:
+                    return datetime.fromisoformat(value.replace('Z', '+00:00')).date()
+                else:
+                    return datetime.strptime(value, '%Y-%m-%d').date()
+            except ValueError:
+                pass
+        return value
     opening_balance: Decimal = Field(default=0, description="期初欠款")
     current_amount: Decimal = Field(default=0, description="本期金额")
     total_receivable: Decimal = Field(default=0, description="应收合计")
@@ -97,8 +148,8 @@ class StatementCreate(StatementBase, BaseCreateSchema):
 
 class StatementUpdate(BaseUpdateSchema):
     """更新对账单 Schema"""
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
+    period_start: Optional[date] = None
+    period_end: Optional[date] = None
     opening_balance: Optional[Decimal] = None
     current_amount: Optional[Decimal] = None
     total_receivable: Optional[Decimal] = None
