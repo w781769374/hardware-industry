@@ -36,7 +36,13 @@
       "Bash(docker-compose up:*)",
       "Bash(uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload)",
       "Bash(curl -s http://localhost:8000/health)",
-      "Bash(ipconfig)"
+      "Bash(ipconfig)",
+      "Bash(curl -s http://localhost:8000/)",
+      "Bash(curl -s \"http://localhost:8000/api/customers\")",
+      "Bash(curl -s \"http://localhost:8000/api/customers?page=1&page_size=5\")",
+      "Bash(pkill -f \"uvicorn\")",
+      "Bash(pkill -f \"python.*start_server\")",
+      "Bash(pkill -f \"uvicorn\\\\|start_server\")"
     ]
   },
   "enabledPlugins": {

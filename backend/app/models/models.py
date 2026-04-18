@@ -405,8 +405,15 @@ class Statement(BaseModel):
     # 对账期间
     period_start: Mapped[datetime] = mapped_column(DateTime, nullable=False, comment='对账开始日期')
     period_end: Mapped[datetime] = mapped_column(DateTime, nullable=False, comment='对账结束日期')
+    year: Mapped[int] = mapped_column(Integer, nullable=False, comment='年份')
+    month: Mapped[int] = mapped_column(Integer, nullable=False, comment='月份')
 
     # 金额
+    opening_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='期初欠款')
+    current_amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='本期金额')
+    total_receivable: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='应收合计')
+    received_amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='已收金额')
+    closing_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='期末欠款')
     total_amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='总金额')
 
     # 状态: draft(草稿), confirmed(已确认), paid(已付款)

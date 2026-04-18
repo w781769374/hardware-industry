@@ -30,8 +30,7 @@ async def list_statements(
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
     customer_id: Optional[int] = Query(None, description="客户ID"),
-    year: Optional[int] = Query(None, description="年份"),
-    month: Optional[int] = Query(None, ge=1, le=12, description="月份"),
+    # year/month 从 period_start 计算得出，不需要单独传参
     status: Optional[str] = Query(None, description="状态: draft/confirmed/sent/settled"),
     period_start: Optional[date] = Query(None, description="开始日期"),
     period_end: Optional[date] = Query(None, description="结束日期"),
@@ -46,11 +45,7 @@ async def list_statements(
     if customer_id:
         conditions.append(Statement.customer_id == customer_id)
 
-    if year:
-        conditions.append(Statement.year == year)
-
-    if month:
-        conditions.append(Statement.month == month)
+    # year/month 从 period_start 计算得出，暂不支持直接查询
 
     if status:
         conditions.append(Statement.status == status)
@@ -132,8 +127,8 @@ async def create_statement(
             and_(
                 DeliveryOrder.customer_id == statement_data.customer_id,
                 DeliveryOrder.status != "cancelled",
-                DeliveryOrder.order_date >= statement_data.start_date,
-                DeliveryOrder.order_date <= statement_data.end_date
+                DeliveryOrder.order_date >= statement_data.period_start,
+                DeliveryOrder.order_date <= statement_data.period_end
             )
         )
     )
@@ -145,10 +140,9 @@ async def create_statement(
     statement = Statement(
         statement_no=statement_no,
         customer_id=statement_data.customer_id,
-        start_date=statement_data.start_date,
-        end_date=statement_data.end_date,
-        year=statement_data.start_date.year,
-        month=statement_data.start_date.month,
+        period_start=statement_data.period_start,
+        period_end=statement_data.period_end,
+        # year/month 从 period_start 计算，不需要显式赋值
         opening_balance=opening_balance,
         current_amount=current_amount,
         total_receivable=total_receivable,
@@ -189,8 +183,8 @@ async def get_statement(
             and_(
                 DeliveryOrder.customer_id == statement.customer_id,
                 DeliveryOrder.status != "cancelled",
-                DeliveryOrder.order_date >= statement.start_date,
-                DeliveryOrder.order_date <= statement.end_date
+                DeliveryOrder.order_date >= statement.period_start,
+                DeliveryOrder.order_date <= statement.period_end
             )
         ).order_by(DeliveryOrder.order_date)
     )
@@ -205,8 +199,7 @@ async def get_statement(
         customer_code=statement.customer.code if statement.customer else None,
         start_date=statement.start_date,
         end_date=statement.end_date,
-        year=statement.year,
-        month=statement.month,
+        # year/month 从 period_start 计算，不需要显式赋值
         opening_balance=statement.opening_balance,
         current_amount=statement.current_amount,
         total_receivable=statement.total_receivable,
@@ -431,7 +424,7 @@ async def preview_statement(
         select(func.sum(Statement.closing_balance)).where(
             and_(
                 Statement.customer_id == preview_data.customer_id,
-                Statement.end_date < preview_data.start_date,
+                Statement.period_end < preview_data.period_start,
                 Statement.status != "cancelled"
             )
         )
@@ -444,8 +437,8 @@ async def preview_statement(
             and_(
                 DeliveryOrder.customer_id == preview_data.customer_id,
                 DeliveryOrder.status != "cancelled",
-                DeliveryOrder.order_date >= preview_data.start_date,
-                DeliveryOrder.order_date <= preview_data.end_date
+                DeliveryOrder.order_date >= preview_data.period_start,
+                DeliveryOrder.order_date <= preview_data.period_end
             )
         ).order_by(DeliveryOrder.order_date)
     )
@@ -458,8 +451,8 @@ async def preview_statement(
     return StatementPreviewResponse(
         customer_id=preview_data.customer_id,
         customer_name=customer.name,
-        start_date=preview_data.start_date,
-        end_date=preview_data.end_date,
+        period_start=preview_data.period_start,
+        period_end=preview_data.period_end,
         opening_balance=opening_balance,
         items=[
             {
