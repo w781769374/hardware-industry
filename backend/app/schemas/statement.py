@@ -5,7 +5,7 @@
 from datetime import datetime, date
 from typing import Optional, List
 from decimal import Decimal
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from .base import (
     BaseSchema, BaseCreateSchema, BaseUpdateSchema,
@@ -120,7 +120,7 @@ class StatementBase(BaseSchema):
     sent_at: Optional[datetime] = Field(None, description="发送时间")
     settled_at: Optional[datetime] = Field(None, description="结清时间")
 
-    @field_validator('start_date', 'end_date', mode='before')
+    @field_validator('period_start', 'period_end', mode='before')
     @classmethod
     def parse_date(cls, value):
         """解析多种日期格式"""
@@ -139,6 +139,34 @@ class StatementBase(BaseSchema):
             except ValueError:
                 pass
         return value
+
+    @model_validator(mode='before')
+    @classmethod
+    def calculate_year_month(cls, data):
+        """自动从 period_start 计算 year 和 month"""
+        if isinstance(data, dict):
+            # 如果提供了 period_start 但没有 year/month，自动计算
+            period_start = data.get('period_start')
+            if period_start and not data.get('year'):
+                if isinstance(period_start, str):
+                    try:
+                        dt = datetime.fromisoformat(period_start.replace('Z', '+00:00').replace('+00:00', ''))
+                        data['year'] = dt.year
+                    except:
+                        pass
+                elif hasattr(period_start, 'year'):
+                    data['year'] = period_start.year
+
+            if period_start and not data.get('month'):
+                if isinstance(period_start, str):
+                    try:
+                        dt = datetime.fromisoformat(period_start.replace('Z', '+00:00').replace('+00:00', ''))
+                        data['month'] = dt.month
+                    except:
+                        pass
+                elif hasattr(period_start, 'month'):
+                    data['month'] = period_start.month
+        return data
 
 
 class StatementCreate(StatementBase, BaseCreateSchema):

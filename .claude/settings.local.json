@@ -30,7 +30,13 @@
       "Bash(mkdir -p /workspace/tasks)",
       "Bash(cat)",
       "Read(//workspace/tasks/**)",
-      "mcp__memory__create_entities"
+      "mcp__memory__create_entities",
+      "Bash(docker --version)",
+      "Bash(docker-compose --version)",
+      "Bash(docker-compose up:*)",
+      "Bash(uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload)",
+      "Bash(curl -s http://localhost:8000/health)",
+      "Bash(ipconfig)"
     ]
   },
   "enabledPlugins": {
