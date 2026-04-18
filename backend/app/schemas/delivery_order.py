@@ -71,7 +71,8 @@ class DeliveryOrderBase(BaseSchema):
     """送货单基础 Schema"""
     customer_id: int = Field(..., description="客户ID")
     order_date: date = Field(default_factory=date.today, description="送货日期")
-    delivery_no: Optional[str] = Field(None, max_length=50, description="送货单号")
+    delivery_date: Optional[date] = Field(None, description="实际送货日期")
+    order_no: Optional[str] = Field(None, max_length=50, description="送货单号")
     reference_no: Optional[str] = Field(None, max_length=50, description="参考单号")
     customer_order_no: Optional[str] = Field(None, max_length=50, description="客户订单号")
     contact_person: Optional[str] = Field(None, max_length=50, description="联系人")
@@ -80,7 +81,7 @@ class DeliveryOrderBase(BaseSchema):
     total_amount: Optional[Decimal] = Field(None, ge=0, description="总金额")
     total_quantity: Optional[Decimal] = Field(None, ge=0, description="总数量")
     remark: Optional[str] = Field(None, max_length=500, description="备注")
-    status: str = Field(default="draft", description="状态: draft-草稿, submitted-已提交, confirmed-已确认, cancelled-已取消")
+    status: str = Field(default="pending", description="状态: pending-待处理, processing-处理中, delivered-已送达, cancelled-已取消")
     created_by: Optional[int] = Field(None, description="创建人ID")
     submitted_at: Optional[datetime] = Field(None, description="提交时间")
     confirmed_at: Optional[datetime] = Field(None, description="确认时间")
@@ -118,7 +119,7 @@ class DeliveryOrderUpdate(BaseUpdateSchema):
     """更新送货单 Schema"""
     customer_id: Optional[int] = None
     order_date: Optional[date] = None
-    delivery_no: Optional[str] = Field(None, max_length=50)
+    order_no: Optional[str] = Field(None, max_length=50)
     reference_no: Optional[str] = Field(None, max_length=50)
     customer_order_no: Optional[str] = Field(None, max_length=50)
     contact_person: Optional[str] = Field(None, max_length=50)
@@ -159,10 +160,30 @@ class DeliveryOrderListResponse(PaginatedResponse):
 class DeliveryOrderSearchParams(BaseSchema):
     """送货单搜索参数"""
     customer_id: Optional[int] = None
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
+    start_date: Optional[date] = Field(None, description="开始日期")
+    end_date: Optional[date] = Field(None, description="结束日期")
     status: Optional[str] = None
     keyword: Optional[str] = None
+
+    @field_validator('start_date', 'end_date', mode='before')
+    @classmethod
+    def parse_date(cls, value):
+        """解析多种日期格式"""
+        if value is None:
+            return None
+        if isinstance(value, date) and not isinstance(value, datetime):
+            return value
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, str):
+            try:
+                if 'T' in value:
+                    return datetime.fromisoformat(value.replace('Z', '+00:00')).date()
+                else:
+                    return datetime.strptime(value, '%Y-%m-%d').date()
+            except ValueError:
+                pass
+        return value
 
 
 class DeliveryOrderSubmitRequest(BaseSchema):

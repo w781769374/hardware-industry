@@ -5,7 +5,7 @@
 from datetime import datetime, date
 from typing import Optional, List
 from decimal import Decimal
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from .base import (
     BaseSchema, BaseCreateSchema, BaseUpdateSchema,
@@ -68,6 +68,26 @@ class StatementBase(BaseSchema):
     confirmed_at: Optional[datetime] = Field(None, description="确认时间")
     sent_at: Optional[datetime] = Field(None, description="发送时间")
     settled_at: Optional[datetime] = Field(None, description="结清时间")
+
+    @field_validator('start_date', 'end_date', mode='before')
+    @classmethod
+    def parse_date(cls, value):
+        """解析多种日期格式"""
+        if value is None:
+            return None
+        if isinstance(value, date) and not isinstance(value, datetime):
+            return value
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, str):
+            try:
+                if 'T' in value:
+                    return datetime.fromisoformat(value.replace('Z', '+00:00')).date()
+                else:
+                    return datetime.strptime(value, '%Y-%m-%d').date()
+            except ValueError:
+                pass
+        return value
 
 
 class StatementCreate(StatementBase, BaseCreateSchema):

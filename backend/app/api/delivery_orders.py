@@ -7,6 +7,7 @@ from datetime import date, datetime
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, or_, func
+from sqlalchemy.orm import selectinload
 
 from app.database import get_db
 from app.models.models import DeliveryOrder, DeliveryOrderItem, Product, Customer
@@ -155,9 +156,16 @@ async def create_delivery_order(
 
     order.total_amount = total_amount
     await db.commit()
-    await db.refresh(order)
 
-    return order
+    # 重新查询以加载关联数据
+    result = await db.execute(
+        select(DeliveryOrder)
+        .options(selectinload(DeliveryOrder.items))
+        .where(DeliveryOrder.id == order.id)
+    )
+    order_with_items = result.scalar_one()
+
+    return order_with_items
 
 
 @router.get("/{order_id}", response_model=DeliveryOrderWithItems)
