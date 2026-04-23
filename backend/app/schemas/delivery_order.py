@@ -135,11 +135,15 @@ class DeliveryOrderUpdate(BaseUpdateSchema):
 class DeliveryOrderInDB(DeliveryOrderBase):
     """数据库中的送货单 Schema"""
     id: int
+    total_amount: Decimal
     created_at: datetime
     updated_at: datetime
 
     class Config:
         from_attributes = True
+        json_encoders = {
+            Decimal: lambda v: float(v)  # Decimal 序列化为 float
+        }
 
 
 class DeliveryOrderResponse(DeliveryOrderInDB, BaseResponseSchema):
