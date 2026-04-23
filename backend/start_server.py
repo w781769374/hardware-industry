@@ -15,28 +15,28 @@ from app.config import get_settings
 
 async def init_database():
     """初始化数据库"""
-    print("📦 正在初始化数据库...")
+    print("[初始化] 正在初始化数据库...")
     db_manager.initialize()
 
     async with db_manager.engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-    print("✅ 数据库初始化完成！")
+    print("[完成] 数据库初始化完成！")
 
 async def main():
     """主函数"""
     settings = get_settings()
 
-    print(f"🚀 启动 {settings.app_name} 服务...")
-    print(f"📍 环境: {settings.environment}")
-    print(f"🗄️  数据库: {settings.get_database_url()}")
+    print(f"[启动] {settings.app_name} 服务...")
+    print(f"[环境] {settings.environment}")
+    print(f"[数据库] {settings.get_database_url()}")
 
     # 初始化数据库
     await init_database()
 
-    print(f"\n🌟 服务即将启动...")
-    print(f"📚 API 文档: http://{settings.host}:{settings.port}/docs")
-    print(f"🔍 健康检查: http://{settings.host}:{settings.port}/health\n")
+    print(f"\n[服务] 即将启动...")
+    print(f"[文档] http://{settings.host}:{settings.port}/docs")
+    print(f"[健康] http://{settings.host}:{settings.port}/health\n")
 
     # 启动 uvicorn
     import uvicorn
@@ -52,9 +52,9 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\n👋 服务已停止")
+        print("\n[停止] 服务已停止")
     except Exception as e:
-        print(f"\n❌ 启动失败: {e}")
+        print(f"\n[错误] 启动失败: {e}")
         import traceback
         traceback.print_exc()
         sys.exit(1)

@@ -16,6 +16,7 @@ from .base import (
 class ProductBase(BaseSchema):
     """产品基础 Schema"""
     name: str = Field(..., min_length=1, max_length=200, description="产品名称")
+    product_code: Optional[str] = Field(None, max_length=50, description="产品编号")
     code: Optional[str] = Field(None, max_length=50, description="产品编码")
     specification: Optional[str] = Field(None, max_length=200, description="规格型号")
     unit: str = Field(default="件", max_length=20, description="单位")
@@ -34,6 +35,7 @@ class ProductCreate(ProductBase, BaseCreateSchema):
 class ProductUpdate(BaseUpdateSchema):
     """更新产品 Schema"""
     name: Optional[str] = Field(None, min_length=1, max_length=200)
+    product_code: Optional[str] = Field(None, max_length=50)
     code: Optional[str] = Field(None, max_length=50)
     specification: Optional[str] = Field(None, max_length=200)
     unit: Optional[str] = Field(None, max_length=20)
@@ -63,6 +65,7 @@ class ProductSummary(BaseSchema):
     """产品摘要信息"""
     id: int
     name: str
+    product_code: Optional[str] = None
     code: Optional[str] = None
     specification: Optional[str] = None
     unit: str

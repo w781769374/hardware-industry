@@ -81,7 +81,7 @@ class DeliveryOrderBase(BaseSchema):
     total_amount: Optional[Decimal] = Field(None, ge=0, description="总金额")
     total_quantity: Optional[Decimal] = Field(None, ge=0, description="总数量")
     remark: Optional[str] = Field(None, max_length=500, description="备注")
-    status: str = Field(default="pending", description="状态: pending-待处理, processing-处理中, delivered-已送达, cancelled-已取消")
+    status: str = Field(default="draft", description="状态: draft-草稿, processing-处理中, delivered-已送达, cancelled-已取消")
     created_by: Optional[int] = Field(None, description="创建人ID")
     submitted_at: Optional[datetime] = Field(None, description="提交时间")
     confirmed_at: Optional[datetime] = Field(None, description="确认时间")

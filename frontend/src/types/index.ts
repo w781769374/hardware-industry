@@ -1,0 +1,123 @@
+// 通用类型定义
+
+export interface PaginationParams {
+  page?: number
+  page_size?: number
+}
+
+export interface PaginationResult<T> {
+  data: T[]
+  total: number
+  page: number
+  page_size: number
+  pages: number
+}
+
+// 客户类型
+export interface Customer {
+  id: number
+  name: string
+  code?: string
+  contact_person?: string
+  phone?: string
+  address?: string
+  email?: string
+  tax_number?: string
+  bank_name?: string
+  bank_account?: string
+  credit_limit?: number
+  payment_terms?: string
+  remark?: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+// 产品类型
+export interface Product {
+  id: number
+  name: string
+  category?: string
+  specification?: string
+  unit: string
+  purchase_price?: number
+  selling_price?: number
+  default_supplier_id?: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+// 送货单明细
+export interface DeliveryOrderItem {
+  id: number
+  delivery_order_id: number
+  product_id: number
+  product?: Product
+  quantity: number
+  unit_price: number
+  amount: number
+  remark?: string
+  created_at: string
+  updated_at: string
+}
+
+// 送货单
+export interface DeliveryOrder {
+  id: number
+  order_no: string
+  customer_id: number
+  customer?: Customer
+  order_date: string
+  delivery_date?: string
+  status: 'pending' | 'processing' | 'delivered' | 'cancelled'
+  total_amount: number
+  items?: DeliveryOrderItem[]
+  remark?: string
+  created_by?: string
+  created_at: string
+  updated_at: string
+}
+
+// 对账单
+export interface Statement {
+  id: number
+  statement_no: string
+  customer_id: number
+  customer?: Customer
+  period_start: string
+  period_end: string
+  year: number
+  month: number
+  opening_balance: number
+  current_amount: number
+  total_receivable: number
+  received_amount: number
+  closing_balance: number
+  total_amount: number
+  delivery_count: number
+  status: 'draft' | 'confirmed' | 'sent' | 'settled'
+  remark?: string
+  created_by?: string
+  confirmed_by?: string
+  confirmed_at?: string
+  created_at: string
+  updated_at: string
+}
+
+// 用户
+export interface User {
+  id: number
+  username: string
+  email: string
+  full_name?: string
+  is_active: boolean
+  created_at: string
+}
+
+// 登录响应
+export interface LoginResult {
+  access_token: string
+  token_type: string
+  user: User
+}

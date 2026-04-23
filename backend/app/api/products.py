@@ -22,6 +22,7 @@ async def list_products(
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
     keyword: Optional[str] = Query(None, description="搜索关键词"),
+    product_code: Optional[str] = Query(None, description="产品编号"),
     category: Optional[str] = Query(None, description="分类"),
     brand: Optional[str] = Query(None, description="品牌"),
     is_active: Optional[bool] = Query(None, description="是否启用"),
@@ -33,6 +34,7 @@ async def list_products(
     - page: 页码，从1开始
     - page_size: 每页数量，默认20，最大100
     - keyword: 搜索关键词（搜索名称、编码、规格）
+    - product_code: 按产品编号筛选
     - category: 按分类筛选
     - brand: 按品牌筛选
     - is_active: 筛选是否启用的产品
@@ -42,10 +44,14 @@ async def list_products(
     if keyword:
         keyword_filter = or_(
             Product.name.ilike(f"%{keyword}%"),
+            Product.product_code.ilike(f"%{keyword}%"),
             Product.code.ilike(f"%{keyword}%"),
             Product.specification.ilike(f"%{keyword}%")
         )
         conditions.append(keyword_filter)
+
+    if product_code:
+        conditions.append(Product.product_code.ilike(f"%{product_code}%"))
 
     if category:
         conditions.append(Product.category == category)
@@ -96,13 +102,25 @@ async def create_product(
     创建产品
 
     - name: 产品名称（必填）
-    - code: 产品编码（可选，唯一）
+    - product_code: 产品编号（可选，唯一）
+    - code: 产品编码（可选）
     - category: 分类
     - specification: 规格型号
     - unit: 单位
     - 其他字段...
     """
-    # 检查编码是否已存在
+    # 检查产品编号是否已存在
+    if product_data.product_code:
+        existing = await db.scalar(
+            select(Product).where(Product.product_code == product_data.product_code)
+        )
+        if existing:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"产品编号 '{product_data.product_code}' 已存在"
+            )
+
+    # 检查编码是否已存在（向后兼容）
     if product_data.code:
         existing = await db.scalar(
             select(Product).where(Product.code == product_data.code)
@@ -167,7 +185,20 @@ async def update_product(
             detail=f"产品ID {product_id} 不存在"
         )
 
-    # 检查编码是否冲突
+    # 检查产品编号是否冲突
+    if product_data.product_code and product_data.product_code != product.product_code:
+        existing = await db.scalar(
+            select(Product).where(
+                and_(Product.product_code == product_data.product_code, Product.id != product_id)
+            )
+        )
+        if existing:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"产品编号 '{product_data.product_code}' 已被其他产品使用"
+            )
+
+    # 检查编码是否冲突（向后兼容）
     if product_data.code and product_data.code != product.code:
         existing = await db.scalar(
             select(Product).where(
@@ -255,7 +286,7 @@ async def search_products_simple(
     - keyword: 搜索关键词（搜索名称、编码、规格）
     - category: 按分类筛选
     - limit: 返回数量限制
-    - 返回简化字段：id, name, code, specification, unit
+    - 返回简化字段：id, name, product_code, code, specification, unit
     """
     query = select(Product).where(Product.is_active == True)
 
@@ -263,6 +294,7 @@ async def search_products_simple(
         query = query.where(
             or_(
                 Product.name.ilike(f"%{keyword}%"),
+                Product.product_code.ilike(f"%{keyword}%"),
                 Product.code.ilike(f"%{keyword}%"),
                 Product.specification.ilike(f"%{keyword}%")
             )

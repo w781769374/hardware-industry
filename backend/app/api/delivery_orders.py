@@ -4,6 +4,7 @@
 """
 from typing import Optional, List
 from datetime import date, datetime
+from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, or_, func
@@ -20,9 +21,34 @@ from app.schemas.delivery_order import (
 router = APIRouter()
 
 
-def generate_order_no():
-    """生成送货单号"""
-    return f"DO{datetime.now().strftime('%Y%m%d%H%M%S')}"
+async def generate_order_no(db: AsyncSession) -> str:
+    """生成送货单号，格式：SH + 年月日 + 4位流水号
+
+    示例：SH202504190001
+    """
+    from datetime import date
+    today = date.today()
+    date_prefix = f"SH{today.strftime('%Y%m%d')}"
+
+    # 查询当天最大的流水号
+    result = await db.execute(
+        select(DeliveryOrder.order_no).where(
+            DeliveryOrder.order_no.like(f"{date_prefix}%")
+        ).order_by(DeliveryOrder.order_no.desc())
+    )
+    last_order = result.scalar()
+
+    if last_order:
+        # 提取流水号并加1
+        try:
+            last_seq = int(last_order[-4:])
+            new_seq = last_seq + 1
+        except ValueError:
+            new_seq = 1
+    else:
+        new_seq = 1
+
+    return f"{date_prefix}{new_seq:04d}"
 
 
 @router.get("", response_model=DeliveryOrderListResponse)
@@ -104,7 +130,7 @@ async def create_delivery_order(
             detail=f"客户ID {order_data.customer_id} 不存在"
         )
 
-    # 验证所有产品是否存在
+    # 验证所有产品是否存在且未失效
     if order_data.items:
         for item in order_data.items:
             product = await db.scalar(select(Product).where(Product.id == item.product_id))
@@ -113,9 +139,14 @@ async def create_delivery_order(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail=f"产品ID {item.product_id} 不存在"
                 )
+            if not product.is_active:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"产品 '{product.name}' 已失效，无法选择"
+                )
 
     # 生成单号
-    order_no = order_data.order_no or generate_order_no()
+    order_no = order_data.order_no or await generate_order_no(db)
 
     # 检查单号是否已存在
     existing = await db.scalar(select(DeliveryOrder).where(DeliveryOrder.order_no == order_no))
@@ -131,7 +162,7 @@ async def create_delivery_order(
         customer_id=order_data.customer_id,
         order_date=order_data.order_date,
         delivery_date=order_data.delivery_date,
-        status=order_data.status or "pending",
+        status=order_data.status or "draft",
         remark=order_data.remark,
         created_by=order_data.created_by
     )
@@ -156,6 +187,7 @@ async def create_delivery_order(
 
     order.total_amount = total_amount
     await db.commit()
+    await db.refresh(order)
 
     # 重新查询以加载关联数据
     result = await db.execute(
@@ -179,7 +211,9 @@ async def get_delivery_order(
     # 使用 selectinload 预加载 items 关系
     result = await db.execute(
         select(DeliveryOrder)
-        .options(selectinload(DeliveryOrder.items))
+        .options(
+            selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product)
+        )
         .where(DeliveryOrder.id == order_id)
     )
     order = result.scalar_one_or_none()
@@ -227,10 +261,24 @@ async def update_delivery_order(
 
     # 更新明细
     if order_data.items:
-        # 删除原有明细
+        # 删除原有明细 - 使用delete语句
         await db.execute(
-            select(DeliveryOrderItem).where(DeliveryOrderItem.delivery_order_id == order_id)
+            DeliveryOrderItem.__table__.delete().where(DeliveryOrderItem.delivery_order_id == order_id)
         )
+
+        # 验证所有产品是否有效
+        for item_data in order_data.items:
+            product = await db.scalar(select(Product).where(Product.id == item_data.product_id))
+            if not product:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"产品ID {item_data.product_id} 不存在"
+                )
+            if not product.is_active:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"产品 '{product.name}' 已失效，无法选择"
+                )
 
         # 创建新明细
         total_amount = 0
@@ -304,7 +352,7 @@ async def submit_delivery_order(
             detail=f"送货单ID {order_id} 不存在"
         )
 
-    if order.status != "pending":
+    if order.status not in ["draft", "pending"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"只有草稿状态的送货单可以提交，当前状态: {order.status}"
@@ -324,9 +372,14 @@ async def confirm_delivery_order(
 ):
     """
     确认送货单（processing -> delivered）
+    确认时自动扣减库存
     """
+    from app.models.models import Inventory
+
     order = await db.scalar(
-        select(DeliveryOrder).where(DeliveryOrder.id == order_id)
+        select(DeliveryOrder)
+        .options(selectinload(DeliveryOrder.items))
+        .where(DeliveryOrder.id == order_id)
     )
 
     if not order:
@@ -335,11 +388,48 @@ async def confirm_delivery_order(
             detail=f"送货单ID {order_id} 不存在"
         )
 
-    if order.status != "processing":
+    if order.status not in ["processing", "delivering"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"只有处理中状态的送货单可以确认，当前状态: {order.status}"
         )
+
+    # 扣减库存
+    for item in order.items:
+        # 查询库存记录
+        inventory = await db.scalar(
+            select(Inventory).where(Inventory.product_id == item.product_id)
+        )
+
+        if not inventory:
+            # 如果没有库存记录，创建一个初始为0的库存
+            product = await db.scalar(
+                select(Product).where(Product.id == item.product_id)
+            )
+            inventory = Inventory(
+                product_id=item.product_id,
+                quantity=Decimal("0"),
+                location=None,
+                min_quantity=None,
+                max_quantity=None
+            )
+            db.add(inventory)
+            await db.flush()
+
+        # 检查库存是否足够
+        if inventory.quantity < item.quantity:
+            product = await db.scalar(
+                select(Product).where(Product.id == item.product_id)
+            )
+            product_name = product.name if product else f"产品ID {item.product_id}"
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"产品 '{product_name}' 库存不足，当前库存: {inventory.quantity}，需要: {item.quantity}"
+            )
+
+        # 扣减库存
+        inventory.quantity -= item.quantity
+        inventory.last_updated = datetime.now()
 
     order.status = "delivered"
     order.delivery_date = datetime.now()
@@ -403,6 +493,9 @@ async def get_customer_delivery_orders(
         query = query.where(DeliveryOrder.status == status)
 
     query = query.order_by(DeliveryOrder.created_at.desc())
+
+    # 预加载 customer 关系以避免懒加载问题
+    query = query.options(selectinload(DeliveryOrder.customer))
 
     result = await db.execute(query)
     orders = result.scalars().all()

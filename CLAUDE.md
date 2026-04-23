@@ -2,6 +2,41 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## gstack Integration
+
+This project uses [gstack](https://github.com/garrytan/gstack) for web browsing and development workflows.
+
+### Available Skills
+
+| Skill | Description |
+|-------|-------------|
+| `/browse` | **Web browsing** - Use this for all web browsing tasks |
+| `/review` | Code review |
+| `/ship` | Shipping checklist |
+| `/canary` | Canary deployment |
+| `/benchmark` | Performance benchmarking |
+| `/qa` | QA testing |
+| `/retro` | Retrospective |
+| `/investigate` | Investigation |
+| `/plan-eng-review` | Engineering review planning |
+| `/design-review` | Design review |
+| `/office-hours` | Schedule office hours |
+
+### Web Browsing
+
+**Important**: Use the `/browse` skill from gstack for all web browsing tasks. Do not use `mcp__claude-in-chrome__*` tools.
+
+To use the browse skill:
+```bash
+/browse <url>
+```
+
+Example:
+```bash
+/browse https://example.com
+```
+
+
 ## Project Overview
 
 This is a **五金进销存管理系统** (Hardware Inventory Management System) - a lightweight ERP for the hardware industry focusing on:
@@ -185,3 +220,52 @@ backend/
 6. **Migration Strategy**: Alembic is configured. Run `alembic revision --autogenerate -m "message"` to create migrations after model changes.
 
 7. **Environment Variables**: Copy `.env.example` to `.env` and configure values for local development.
+
+## gstack Configuration
+
+This project uses **gstack** for web browsing and browser automation tasks.
+
+### Web Browsing Guidelines
+
+- **Use `/browse` skill** from gstack for all web browsing tasks
+- **Do NOT use** `mcp__claude-in-chrome__*` tools
+
+### Available gstack Skills
+
+- `/office-hours` - Office hours management
+- `/plan-ceo-review` - CEO review planning
+- `/plan-eng-review` - Engineering review planning
+- `/plan-design-review` - Design review planning
+- `/design-consultation` - Design consultation
+- `/design-shotgun` - Rapid design iteration
+- `/design-html` - HTML design tasks
+- `/review` - Code/design review
+- `/ship` - Deployment and shipping
+- `/land-and-deploy` - Landing and deployment
+- `/canary` - Canary deployments
+- `/benchmark` - Performance benchmarking
+- `/browse` - **Web browsing (use this for all web tasks)**
+- `/connect-chrome` - Chrome browser connection
+- `/qa` - Quality assurance testing
+- `/qa-only` - QA only mode
+- `/design-review` - Design review process
+- `/setup-browser-cookies` - Browser cookie setup
+- `/setup-deploy` - Deployment setup
+- `/retro` - Retrospectives
+- `/investigate` - Investigation tasks
+- `/document-release` - Release documentation
+- `/codex` - Codex operations
+- `/cso` - CSO operations
+- `/autoplan` - Automated planning
+- `/plan-devex-review` - DevEx review planning
+- `/devex-review` - DevEx review
+- `/careful` - Careful mode
+- `/freeze` - Freeze operations
+- `/guard` - Guard operations
+- `/unfreeze` - Unfreeze operations
+- `/gstack-upgrade` - gstack upgrade
+- `/learn` - Learning mode
+
+### Want to add gstack to the current project?
+
+If you want teammates to also have access to gstack in this project, I can add the configuration to the repository.

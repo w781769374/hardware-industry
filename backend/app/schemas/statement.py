@@ -50,14 +50,29 @@ class StatementBase(BaseSchema):
     statement_no: Optional[str] = Field(None, max_length=50, description="对账单号")
     period_start: date = Field(..., description="开始日期")
     period_end: date = Field(..., description="结束日期")
+    # 别名字段，用于兼容测试期望的字段名
+    start_date: Optional[date] = Field(None, description="开始日期(别名)")
+    end_date: Optional[date] = Field(None, description="结束日期(别名)")
     year: Optional[int] = Field(None, description="年份")
     month: Optional[int] = Field(None, ge=1, le=12, description="月份")
 
     @model_validator(mode='before')
     @classmethod
     def calculate_year_month(cls, data):
-        """自动从 period_start 计算 year 和 month"""
+        """自动从 period_start 计算 year 和 month，并同步别名字段"""
         if isinstance(data, dict):
+            # 同步 period_start 和 start_date
+            if data.get('period_start') and not data.get('start_date'):
+                data['start_date'] = data['period_start']
+            elif data.get('start_date') and not data.get('period_start'):
+                data['period_start'] = data['start_date']
+
+            # 同步 period_end 和 end_date
+            if data.get('period_end') and not data.get('end_date'):
+                data['end_date'] = data['period_end']
+            elif data.get('end_date') and not data.get('period_end'):
+                data['period_end'] = data['end_date']
+
             # 如果提供了 period_start 但没有 year/month，自动计算
             period_start = data.get('period_start')
             if period_start and 'year' not in data:
@@ -193,6 +208,15 @@ class StatementUpdate(BaseUpdateSchema):
 class StatementInDB(StatementBase):
     """数据库中的对账单 Schema"""
     id: int
+    year: int
+    month: int
+    opening_balance: Decimal
+    current_amount: Decimal
+    total_receivable: Decimal
+    received_amount: Decimal
+    closing_balance: Decimal
+    total_amount: Decimal
+    delivery_count: int
     created_at: datetime
     updated_at: datetime
 

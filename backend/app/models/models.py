@@ -37,10 +37,10 @@ class Customer(BaseModel):
 
     # 关系
     delivery_orders: Mapped[List['DeliveryOrder']] = relationship(
-        'DeliveryOrder', back_populates='customer', lazy='dynamic'
+        'DeliveryOrder', back_populates='customer'
     )
     statements: Mapped[List['Statement']] = relationship(
-        'Statement', back_populates='customer', lazy='dynamic'
+        'Statement', back_populates='customer'
     )
 
     # 索引
@@ -124,6 +124,7 @@ class Product(BaseModel):
 
     # 基本信息
     name: Mapped[str] = mapped_column(String(200), nullable=False, comment='产品名称')
+    product_code: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, unique=True, comment='产品编号')
     category: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='分类')
     specification: Mapped[Optional[str]] = mapped_column(String(200), nullable=True, comment='规格型号')
     unit: Mapped[str] = mapped_column(String(20), nullable=False, default='件', comment='单位')
@@ -146,6 +147,7 @@ class Product(BaseModel):
     # 索引
     __table_args__ = (
         Index('idx_product_name', 'name'),
+        Index('idx_product_code', 'product_code'),
         Index('idx_product_category', 'category'),
         Index('idx_product_active', 'is_active'),
     )
@@ -167,6 +169,7 @@ class Product(BaseModel):
         base = super().to_dict()
         base.update({
             'name': self.name,
+            'product_code': self.product_code,
             'category': self.category,
             'specification': self.specification,
             'unit': self.unit,
@@ -272,7 +275,7 @@ class DeliveryOrder(BaseModel):
     # 关系
     customer: Mapped['Customer'] = relationship('Customer', back_populates='delivery_orders')
     items: Mapped[List['DeliveryOrderItem']] = relationship(
-        'DeliveryOrderItem', back_populates='delivery_order', lazy='dynamic',
+        'DeliveryOrderItem', back_populates='delivery_order',
         cascade='all, delete-orphan'
     )
 
@@ -292,7 +295,7 @@ class DeliveryOrder(BaseModel):
 
     @validates('status')
     def validate_status(self, key, status):
-        allowed = ['pending', 'processing', 'delivered', 'cancelled']
+        allowed = ['draft', 'pending', 'processing', 'delivered', 'cancelled']
         if status not in allowed:
             raise ValueError(f'无效的状态，允许的值为: {", ".join(allowed)}')
         return status
@@ -415,6 +418,7 @@ class Statement(BaseModel):
     received_amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='已收金额')
     closing_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='期末欠款')
     total_amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='总金额')
+    delivery_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, comment='送货单数量')
 
     # 状态: draft(草稿), confirmed(已确认), paid(已付款)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default='draft', comment='状态')
@@ -423,8 +427,19 @@ class Statement(BaseModel):
     confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, comment='确认时间')
     confirmed_by: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='确认人')
 
+    # 发送日期
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, comment='发送时间')
+    sent_by: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='发送人')
+
+    # 结清日期
+    settled_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, comment='结清时间')
+    settled_by: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='结清人')
+
     # 备注
     remark: Mapped[Optional[str]] = mapped_column(Text, nullable=True, comment='备注')
+
+    # 创建人
+    created_by: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, comment='创建人')
 
     # 关系
     customer: Mapped['Customer'] = relationship('Customer', back_populates='statements')
@@ -445,7 +460,7 @@ class Statement(BaseModel):
 
     @validates('status')
     def validate_status(self, key, status):
-        allowed = ['draft', 'confirmed', 'paid']
+        allowed = ['draft', 'confirmed', 'sent', 'settled']
         if status not in allowed:
             raise ValueError(f'无效的状态，允许的值为: {", ".join(allowed)}')
         return status
@@ -456,6 +471,16 @@ class Statement(BaseModel):
         # 注意：这里只是验证单个字段，完整的验证需要在模型层面进行
         return period_end
 
+    # 兼容性属性
+    @property
+    def start_date(self):
+        """兼容返回 period_start"""
+        return self.period_start
+
+    @property
+    def end_date(self):
+        """兼容返回 period_end"""
+        return self.period_end
     def to_dict(self):
         """转换为字典"""
         base = super().to_dict()
@@ -464,10 +489,22 @@ class Statement(BaseModel):
             'customer_id': self.customer_id,
             'period_start': self.period_start.isoformat() if self.period_start else None,
             'period_end': self.period_end.isoformat() if self.period_end else None,
+            'year': self.year,
+            'month': self.month,
+            'opening_balance': float(self.opening_balance) if self.opening_balance else 0,
+            'current_amount': float(self.current_amount) if self.current_amount else 0,
+            'total_receivable': float(self.total_receivable) if self.total_receivable else 0,
+            'received_amount': float(self.received_amount) if self.received_amount else 0,
+            'closing_balance': float(self.closing_balance) if self.closing_balance else 0,
+            'delivery_count': self.delivery_count,
             'total_amount': float(self.total_amount) if self.total_amount else 0,
             'status': self.status,
             'confirmed_at': self.confirmed_at.isoformat() if self.confirmed_at else None,
             'confirmed_by': self.confirmed_by,
+            'sent_at': self.sent_at.isoformat() if self.sent_at else None,
+            'sent_by': self.sent_by,
+            'settled_at': self.settled_at.isoformat() if self.settled_at else None,
+            'settled_by': self.settled_by,
             'remark': self.remark,
             'customer': self.customer.to_dict() if self.customer else None,
         })

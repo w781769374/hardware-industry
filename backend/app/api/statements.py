@@ -20,9 +20,34 @@ from app.schemas.statement import (
 router = APIRouter()
 
 
-def generate_statement_no():
-    """生成对账单号"""
-    return f"ST{datetime.now().strftime('%Y%m%d%H%M%S')}"
+async def generate_statement_no(db: AsyncSession) -> str:
+    """生成对账单号，格式：DZ + 年月日 + 4位流水号
+
+    示例：DZ202504190001
+    """
+    from datetime import date
+    today = date.today()
+    date_prefix = f"DZ{today.strftime('%Y%m%d')}"
+
+    # 查询当天最大的流水号
+    result = await db.execute(
+        select(Statement.statement_no).where(
+            Statement.statement_no.like(f"{date_prefix}%")
+        ).order_by(Statement.statement_no.desc())
+    )
+    last_statement = result.scalar()
+
+    if last_statement:
+        # 提取流水号并加1
+        try:
+            last_seq = int(last_statement[-4:])
+            new_seq = last_seq + 1
+        except ValueError:
+            new_seq = 1
+    else:
+        new_seq = 1
+
+    return f"{date_prefix}{new_seq:04d}"
 
 
 @router.get("", response_model=StatementListResponse)
@@ -108,7 +133,7 @@ async def create_statement(
         )
 
     # 生成对账单号
-    statement_no = statement_data.statement_no or generate_statement_no()
+    statement_no = statement_data.statement_no or await generate_statement_no(db)
 
     # 检查单号是否已存在
     existing = await db.scalar(select(Statement).where(Statement.statement_no == statement_no))
@@ -136,13 +161,18 @@ async def create_statement(
 
     total_receivable = opening_balance + current_amount
 
+    # 从 period_start 计算 year 和 month
+    year = statement_data.period_start.year
+    month = statement_data.period_start.month
+
     # 创建对账单
     statement = Statement(
         statement_no=statement_no,
         customer_id=statement_data.customer_id,
         period_start=statement_data.period_start,
         period_end=statement_data.period_end,
-        # year/month 从 period_start 计算，不需要显式赋值
+        year=year,
+        month=month,
         opening_balance=opening_balance,
         current_amount=current_amount,
         total_receivable=total_receivable,
@@ -156,7 +186,13 @@ async def create_statement(
     await db.commit()
     await db.refresh(statement)
 
-    return statement
+    # 重新查询以获取完整的对账单信息
+    result = await db.execute(
+        select(Statement).where(Statement.id == statement.id)
+    )
+    statement_with_details = result.scalar_one()
+
+    return statement_with_details
 
 
 @router.get("/{statement_id}", response_model=StatementWithItems)
@@ -335,6 +371,7 @@ async def confirm_statement(
 @router.post("/{statement_id}/send", response_model=StatementResponse)
 async def send_statement(
     statement_id: int,
+    sent_by: Optional[str] = Query(None, description="发送人"),
     db: AsyncSession = Depends(get_db)
 ):
     """
@@ -358,6 +395,7 @@ async def send_statement(
 
     statement.status = "sent"
     statement.sent_at = datetime.now()
+    statement.sent_by = sent_by
 
     await db.commit()
     await db.refresh(statement)
