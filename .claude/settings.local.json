@@ -69,7 +69,10 @@
       "Bash(powershell:*)",
       "Bash(npx bun:*)",
       "Bash(gh pr:*)",
-      "Bash(git rm:*)"
+      "Bash(git rm:*)",
+      "Bash(2>&1)",
+      "Bash(pytest tests/ -v --tb=no)",
+      "Bash(pytest --tb=no -q)"
     ]
   },
   "enabledPlugins": {
