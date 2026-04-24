@@ -1,0 +1,446 @@
+<template>
+  <div class="delivery-order-list">
+    <!-- 页面标题 -->
+    <div class="page-header">
+      <h2>送货单管理</h2>
+      <el-button type="primary" @click="handleAdd">
+        <el-icon><Plus /></el-icon>新建送货单
+      </el-button>
+    </div>
+
+    <!-- 统计卡片 -->
+    <el-row :gutter="20" class="stats-row">
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-item">
+            <div class="stat-value">{{ stats.draftCount }}</div>
+            <div class="stat-label">草稿</div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-item">
+            <div class="stat-value">{{ stats.submittedCount }}</div>
+            <div class="stat-label">待确认</div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-item">
+            <div class="stat-value">{{ stats.confirmedCount }}</div>
+            <div class="stat-label">已确认</div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-item">
+            <div class="stat-value" style="color: #67c23a;">¥{{ stats.totalAmount }}</div>
+            <div class="stat-label">本月送货金额</div>
+          </div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <!-- 搜索栏 -->
+    <el-card class="search-card" shadow="never">
+      <el-form :model="searchForm" inline>
+        <el-form-item label="关键词">
+          <el-input
+            v-model="searchForm.keyword"
+            placeholder="单号/客户名称"
+            clearable
+            @keyup.enter="handleSearch"
+          />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="searchForm.status" placeholder="选择状态" clearable>
+            <el-option label="草稿" value="draft" />
+            <el-option label="已提交" value="submitted" />
+            <el-option label="已确认" value="confirmed" />
+            <el-option label="已取消" value="cancelled" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="日期范围">
+          <el-date-picker
+            v-model="searchForm.dateRange"
+            type="daterange"
+            range-separator="至"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            value-format="YYYY-MM-DD"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="handleSearch">
+            <el-icon><Search /></el-icon>搜索
+          </el-button>
+          <el-button @click="handleReset">
+            <el-icon><RefreshRight /></el-icon>重置
+          </el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <!-- 数据表格 -->
+    <el-card class="table-card" shadow="never">
+      <el-table
+        :data="orderList"
+        stripe
+        v-loading="loading"
+        @row-click="handleRowClick"
+      >
+        <el-table-column type="index" width="50" />
+        <el-table-column prop="order_no" label="送货单号" width="140" />
+        <el-table-column prop="customer.name" label="客户" min-width="120" />
+        <el-table-column prop="order_date" label="下单日期" width="100" />
+        <el-table-column prop="delivery_date" label="送货日期" width="100" />
+        <el-table-column prop="total_amount" label="金额" width="100" align="right">
+          <template #default="{ row }">
+            ¥{{ row.total_amount }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="status" label="状态" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag :type="getStatusType(row.status)" size="small">
+              {{ getStatusLabel(row.status) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="250" fixed="right">
+          <template #default="{ row }">
+            <el-button type="primary" link size="small" @click.stop="handleView(row)">
+              查看
+            </el-button>
+            <el-button
+              v-if="row.status === 'draft'"
+              type="success"
+              link
+              size="small"
+              @click.stop="handleSubmit(row)"
+            >
+              提交
+            </el-button>
+            <el-button
+              v-if="row.status === 'submitted'"
+              type="warning"
+              link
+              size="small"
+              @click.stop="handleConfirm(row)"
+            >
+              确认
+            </el-button>
+            <el-button
+              v-if="['draft', 'submitted'].includes(row.status)"
+              type="danger"
+              link
+              size="small"
+              @click.stop="handleCancel(row)"
+            >
+              取消
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <!-- 分页 -->
+      <div class="pagination-container">
+        <el-pagination
+          v-model:current-page="pagination.page"
+          v-model:page-size="pagination.size"
+          :page-sizes="[10, 20, 50, 100]"
+          :total="pagination.total"
+          layout="total, sizes, prev, pager, next, jumper"
+          @size-change="handleSizeChange"
+          @current-change="handleCurrentChange"
+        />
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Search, RefreshRight } from '@element-plus/icons-vue'
+import type { DeliveryOrder } from '@/types'
+import { getDeliveryOrders, submitDeliveryOrder, confirmDeliveryOrder, cancelDeliveryOrder } from '@/api/deliveryOrders'
+
+const router = useRouter()
+
+// 统计数据
+const stats = reactive({
+  draftCount: 0,
+  submittedCount: 0,
+  confirmedCount: 0,
+  totalAmount: '0'
+})
+
+// 搜索表单
+const searchForm = reactive({
+  keyword: '',
+  status: '',
+  dateRange: [] as string[]
+})
+
+// 分页
+const pagination = reactive({
+  page: 1,
+  size: 10,
+  total: 0
+})
+
+// 列表数据
+const orderList = ref<DeliveryOrder[]>([])
+const loading = ref(false)
+
+// 获取状态类型
+const getStatusType = (status: string) => {
+  const map: Record<string, string> = {
+    draft: 'info',
+    submitted: 'warning',
+    confirmed: 'success',
+    cancelled: 'danger'
+  }
+  return map[status] || 'info'
+}
+
+// 获取状态标签
+const getStatusLabel = (status: string) => {
+  const map: Record<string, string> = {
+    draft: '草稿',
+    submitted: '已提交',
+    confirmed: '已确认',
+    cancelled: '已取消'
+  }
+  return map[status] || status
+}
+
+// 获取统计数据
+const fetchStats = async () => {
+  try {
+    const [draftRes, submittedRes, confirmedRes] = await Promise.all([
+      getDeliveryOrders({ status: 'draft', size: 1 }),
+      getDeliveryOrders({ status: 'submitted', size: 1 }),
+      getDeliveryOrders({ status: 'confirmed', size: 1 })
+    ])
+
+    stats.draftCount = draftRes.total
+    stats.submittedCount = submittedRes.total
+    stats.confirmedCount = confirmedRes.total
+  } catch (error) {
+    console.error('Failed to fetch stats:', error)
+  }
+}
+
+// 获取送货单列表
+const fetchOrderList = async () => {
+  loading.value = true
+  try {
+    const params: any = {
+      page: pagination.page,
+      size: pagination.size,
+      keyword: searchForm.keyword || undefined,
+      status: searchForm.status || undefined
+    }
+
+    if (searchForm.dateRange && searchForm.dateRange.length === 2) {
+      params.start_date = searchForm.dateRange[0]
+      params.end_date = searchForm.dateRange[1]
+    }
+
+    const res = await getDeliveryOrders(params)
+    orderList.value = res.items
+    pagination.total = res.total
+  } catch (error) {
+    console.error('Failed to fetch delivery orders:', error)
+    ElMessage.error('获取送货单列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+// 搜索
+const handleSearch = () => {
+  pagination.page = 1
+  fetchOrderList()
+}
+
+// 重置搜索
+const handleReset = () => {
+  searchForm.keyword = ''
+  searchForm.status = ''
+  searchForm.dateRange = []
+  pagination.page = 1
+  fetchOrderList()
+}
+
+// 分页大小变化
+const handleSizeChange = (val: number) => {
+  pagination.size = val
+  fetchOrderList()
+}
+
+// 分页页码变化
+const handleCurrentChange = (val: number) => {
+  pagination.page = val
+  fetchOrderList()
+}
+
+// 新建送货单
+const handleAdd = () => {
+  router.push('/delivery-orders/create')
+}
+
+// 查看送货单
+const handleView = (row: DeliveryOrder) => {
+  router.push(`/delivery-orders/${row.id}`)
+}
+
+// 编辑送货单
+const handleEdit = (row: DeliveryOrder) => {
+  if (row.status !== 'draft') {
+    ElMessage.warning('只有草稿状态的送货单可以编辑')
+    return
+  }
+  router.push(`/delivery-orders/${row.id}/edit`)
+}
+
+// 提交送货单
+const handleSubmit = async (row: DeliveryOrder) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要提交送货单 "${row.order_no}" 吗？`,
+      '确认提交',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+
+    await submitDeliveryOrder(row.id)
+    ElMessage.success('提交成功')
+    fetchOrderList()
+    fetchStats()
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      console.error('Failed to submit delivery order:', error)
+      ElMessage.error('提交失败')
+    }
+  }
+}
+
+// 确认送货单
+const handleConfirm = async (row: DeliveryOrder) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要确认送货单 "${row.order_no}" 吗？确认后单据将生效。`,
+      '确认单据',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+
+    await confirmDeliveryOrder(row.id)
+    ElMessage.success('确认成功')
+    fetchOrderList()
+    fetchStats()
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      console.error('Failed to confirm delivery order:', error)
+      ElMessage.error('确认失败')
+    }
+  }
+}
+
+// 取消送货单
+const handleCancel = async (row: DeliveryOrder) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要取消送货单 "${row.order_no}" 吗？取消后单据将失效。`,
+      '确认取消',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'danger',
+      }
+    )
+
+    await cancelDeliveryOrder(row.id)
+    ElMessage.success('取消成功')
+    fetchOrderList()
+    fetchStats()
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      console.error('Failed to cancel delivery order:', error)
+      ElMessage.error('取消失败')
+    }
+  }
+}
+
+// 行点击
+const handleRowClick = (row: DeliveryOrder) => {
+  router.push(`/delivery-orders/${row.id}`)
+}
+
+onMounted(() => {
+  fetchStats()
+  fetchOrderList()
+})
+</script>
+
+<style scoped lang="scss">
+.delivery-order-list {
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+
+    h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+    }
+  }
+
+  .stats-row {
+    margin-bottom: 20px;
+
+    .stat-item {
+      text-align: center;
+      padding: 10px;
+
+      .stat-value {
+        font-size: 28px;
+        font-weight: bold;
+        color: #409eff;
+        margin-bottom: 5px;
+      }
+
+      .stat-label {
+        font-size: 14px;
+        color: #606266;
+      }
+    }
+  }
+
+  .search-card {
+    margin-bottom: 20px;
+  }
+
+  .table-card {
+    .pagination-container {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+  }
+}
+</style>
