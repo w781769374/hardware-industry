@@ -505,3 +505,70 @@ async def preview_statement(
         current_amount=current_amount,
         total_receivable=total_receivable
     )
+
+
+@router.post("/{statement_id}/export-excel")
+async def export_statement_excel(
+    statement_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    导出对账单为 Excel 文件
+    """
+    # 查询对账单详情
+    result = await db.execute(
+        select(Statement).where(Statement.id == statement_id)
+    )
+    statement = result.scalar_one_or_none()
+
+    if not statement:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="对账单不存在"
+        )
+
+    # 查询客户信息
+    result = await db.execute(
+        select(Customer).where(Customer.id == statement.customer_id)
+    )
+    customer = result.scalar_one_or_none()
+
+    # 查询关联的送货单
+    result = await db.execute(
+        select(DeliveryOrder).where(
+            and_(
+                DeliveryOrder.customer_id == statement.customer_id,
+                DeliveryOrder.status != "cancelled",
+                DeliveryOrder.order_date >= statement.period_start,
+                DeliveryOrder.order_date <= statement.period_end
+            )
+        ).order_by(DeliveryOrder.order_date)
+    )
+    delivery_orders = result.scalars().all()
+
+    # 使用 Excel 服务生成文件
+    from app.services.excel_service import ExcelService
+    excel_service = ExcelService()
+
+    statement_data = {
+        "statement": statement,
+        "customer": customer,
+        "delivery_orders": delivery_orders
+    }
+
+    excel_bytes = excel_service.export_statement_excel(statement_data)
+
+    # 生成文件名
+    filename = f"对账单_{statement.statement_no}_{customer.name if customer else '未知客户'}.xlsx"
+
+    # 返回文件响应
+    from fastapi.responses import StreamingResponse
+    import io
+
+    return StreamingResponse(
+        io.BytesIO(excel_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f"attachment; filename={filename.encode('utf-8').decode('latin-1')}"
+        }
+    )

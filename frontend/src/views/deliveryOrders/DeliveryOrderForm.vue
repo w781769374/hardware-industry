@@ -217,9 +217,9 @@ import { searchProducts as searchProductsApi } from '@/api/products'
 const route = useRoute()
 const router = useRouter()
 
-// 判断是新建还是编辑
-const isEdit = computed(() => !!route.params.id)
-const orderId = computed(() => route.params.id as string)
+// 判断是新建还是编辑（create表示新建，数字ID表示编辑）
+const isEdit = computed(() => route.params.orderId !== 'create' && !!Number(route.params.orderId))
+const orderId = computed(() => Number(route.params.orderId))
 
 // 表单引用
 const formRef = ref<FormInstance>()
@@ -266,10 +266,10 @@ const totalAmount = computed(() => {
 
 // 获取送货单详情
 const fetchOrderDetail = async () => {
-  if (!isEdit.value) return
+  if (!isEdit.value || !orderId.value) return
 
   try {
-    const res = await getDeliveryOrder(parseInt(orderId.value))
+    const res = await getDeliveryOrder(orderId.value)
     form.customer_id = res.customer_id
     form.order_date = res.order_date
     form.delivery_date = res.delivery_date || ''
@@ -419,8 +419,8 @@ const handleSubmit = async () => {
         }))
       }
 
-      if (isEdit.value) {
-        await updateDeliveryOrder(parseInt(orderId.value), data)
+      if (isEdit.value && orderId.value) {
+        await updateDeliveryOrder(orderId.value, data)
         ElMessage.success('更新成功')
       } else {
         await createDeliveryOrder(data)

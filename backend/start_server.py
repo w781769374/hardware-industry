@@ -2,7 +2,6 @@
 """
 启动脚本 - 初始化数据库并启动服务
 """
-import asyncio
 import sys
 import os
 
@@ -13,17 +12,21 @@ from app.database import db_manager
 from app.models.base import Base
 from app.config import get_settings
 
-async def init_database():
-    """初始化数据库"""
+def init_database():
+    """初始化数据库（同步版本）"""
+    import asyncio
+
     print("[初始化] 正在初始化数据库...")
     db_manager.initialize()
 
-    async with db_manager.engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    async def _init():
+        async with db_manager.engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
 
+    asyncio.run(_init())
     print("[完成] 数据库初始化完成！")
 
-async def main():
+def main():
     """主函数"""
     settings = get_settings()
 
@@ -32,7 +35,7 @@ async def main():
     print(f"[数据库] {settings.get_database_url()}")
 
     # 初始化数据库
-    await init_database()
+    init_database()
 
     print(f"\n[服务] 即将启动...")
     print(f"[文档] http://{settings.host}:{settings.port}/docs")
@@ -50,7 +53,7 @@ async def main():
 
 if __name__ == "__main__":
     try:
-        asyncio.run(main())
+        main()
     except KeyboardInterrupt:
         print("\n[停止] 服务已停止")
     except Exception as e:

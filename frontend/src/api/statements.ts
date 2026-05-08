@@ -66,3 +66,10 @@ export const getPendingDeliveryOrders = (customerId: number, startDate?: string,
     },
   })
 }
+
+// 导出对账单Excel
+export const exportStatementExcel = (id: number): Promise<Blob> => {
+  return apiClient.post(`/statements/${id}/export-excel`, {}, {
+    responseType: 'blob'
+  })
+}

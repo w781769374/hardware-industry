@@ -3,7 +3,7 @@
     <!-- 侧边栏 -->
     <el-aside :width="isCollapse ? '64px' : '200px'" class="sidebar">
       <div class="logo">
-        <img src="/logo.svg" alt="logo" v-if="!isCollapse">
+        <span v-if="!isCollapse">五金进销存</span>
         <span v-else>五</span>
       </div>
       <el-menu
@@ -16,7 +16,7 @@
         active-text-color="#409EFF"
       >
         <el-menu-item index="/dashboard">
-          <el-icon><Dashboard /></el-icon>
+          <el-icon><HomeFilled /></el-icon>
           <template #title>仪表盘</template>
         </el-menu-item>
 
@@ -92,13 +92,13 @@ import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import {
-  Dashboard,
   Document,
   Goods,
   Money,
   Fold,
   Expand,
   ArrowDown,
+  HomeFilled,
 } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 

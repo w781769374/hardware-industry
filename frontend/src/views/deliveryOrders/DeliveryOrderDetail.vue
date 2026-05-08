@@ -117,6 +117,9 @@ import { getDeliveryOrder, submitDeliveryOrder, confirmDeliveryOrder, cancelDeli
 const route = useRoute()
 const router = useRouter()
 
+// 订单ID
+const orderId = computed(() => Number(route.params.orderId))
+
 // 加载状态
 const loading = ref(false)
 
@@ -167,12 +170,11 @@ const formatDateTime = (dateStr: string) => {
 
 // 获取送货单详情
 const fetchOrderDetail = async () => {
-  const id = route.params.id as string
-  if (!id) return
+  if (!orderId.value) return
 
   loading.value = true
   try {
-    const res = await getDeliveryOrder(parseInt(id))
+    const res = await getDeliveryOrder(orderId.value)
     order.value = res
   } catch (error) {
     console.error('Failed to fetch order detail:', error)

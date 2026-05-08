@@ -41,7 +41,7 @@
         <el-table-column type="index" width="50" />
         <el-table-column prop="name" label="客户名称" min-width="150" show-overflow-tooltip />
         <el-table-column prop="contact" label="联系人" width="100" />
-        <el-table-column prop="phone" label联系电话" width="120" />
+        <el-table-column prop="phone" label="联系电话" width="120" />
         <el-table-column prop="address" label="地址" min-width="200" show-overflow-tooltip />
         <el-table-column prop="email" label="邮箱" min-width="150" show-overflow-tooltip />
         <el-table-column label="操作" width="150" fixed="right">

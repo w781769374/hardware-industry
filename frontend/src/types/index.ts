@@ -79,6 +79,17 @@ export interface DeliveryOrder {
   updated_at: string
 }
 
+// 对账单明细
+export interface StatementItem {
+  id: number
+  statement_id: number
+  delivery_order_id: number
+  delivery_order?: DeliveryOrder
+  amount: number
+  created_at: string
+  updated_at: string
+}
+
 // 对账单
 export interface Statement {
   id: number
@@ -103,6 +114,7 @@ export interface Statement {
   confirmed_at?: string
   created_at: string
   updated_at: string
+  items?: StatementItem[]
 }
 
 // 用户

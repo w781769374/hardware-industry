@@ -59,10 +59,16 @@ const router = createRouter({
           meta: { title: '送货单管理', icon: 'Document' }
         },
         {
-          path: '/delivery-orders/:id',
+          path: '/delivery-orders/:orderId',
           name: 'DeliveryOrderDetail',
           component: () => import('@/views/deliveryOrders/DeliveryOrderDetail.vue'),
           meta: { title: '送货单详情', hidden: true }
+        },
+        {
+          path: '/delivery-orders/:orderId/edit',
+          name: 'DeliveryOrderEdit',
+          component: () => import('@/views/deliveryOrders/DeliveryOrderForm.vue'),
+          meta: { title: '编辑送货单', hidden: true }
         },
         {
           path: '/statements',
@@ -71,10 +77,28 @@ const router = createRouter({
           meta: { title: '对账单管理', icon: 'List' }
         },
         {
+          path: '/statements/create',
+          name: 'StatementCreate',
+          component: () => import('@/views/statements/StatementForm.vue'),
+          meta: { title: '新建对账单', hidden: true }
+        },
+        {
+          path: '/statements/:statementId',
+          name: 'StatementDetail',
+          component: () => import('@/views/statements/StatementDetail.vue'),
+          meta: { title: '对账单详情', hidden: true }
+        },
+        {
+          path: '/statements/:statementId/edit',
+          name: 'StatementEdit',
+          component: () => import('@/views/statements/StatementForm.vue'),
+          meta: { title: '编辑对账单', hidden: true }
+        },
+        {
           path: '/ledger',
           name: 'Ledger',
           component: () => import('@/views/ledger/LedgerList.vue'),
-          meta: { title: '分类账', icon: 'Money' }
+          meta: { title: '往来账', icon: 'Money' }
         }
       ]
     },
@@ -86,13 +110,10 @@ const router = createRouter({
   ]
 })
 
-// 路由守卫
 router.beforeEach((to, from, next) => {
   const userStore = useUserStore()
 
-  // 如果是公开路由，直接放行
   if (to.meta.public) {
-    // 如果已登录，跳转到首页
     if (userStore.token) {
       next('/')
     } else {
@@ -101,7 +122,6 @@ router.beforeEach((to, from, next) => {
     return
   }
 
-  // 检查是否已登录
   if (!userStore.token) {
     next('/login')
     return
