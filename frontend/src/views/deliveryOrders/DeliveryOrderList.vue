@@ -21,16 +21,16 @@
       <el-col :span="6">
         <el-card shadow="hover">
           <div class="stat-item">
-            <div class="stat-value">{{ stats.submittedCount }}</div>
-            <div class="stat-label">待确认</div>
+            <div class="stat-value">{{ stats.confirmedCount }}</div>
+            <div class="stat-label">已确认</div>
           </div>
         </el-card>
       </el-col>
       <el-col :span="6">
         <el-card shadow="hover">
           <div class="stat-item">
-            <div class="stat-value">{{ stats.confirmedCount }}</div>
-            <div class="stat-label">已确认</div>
+            <div class="stat-value">{{ stats.cancelledCount }}</div>
+            <div class="stat-label">已取消</div>
           </div>
         </el-card>
       </el-col>
@@ -58,7 +58,6 @@
         <el-form-item label="状态">
           <el-select v-model="searchForm.status" placeholder="选择状态" clearable>
             <el-option label="草稿" value="draft" />
-            <el-option label="已提交" value="submitted" />
             <el-option label="已确认" value="confirmed" />
             <el-option label="已取消" value="cancelled" />
           </el-select>
@@ -90,10 +89,15 @@
         :data="orderList"
         stripe
         v-loading="loading"
-        @row-click="handleRowClick"
       >
         <el-table-column type="index" width="50" />
-        <el-table-column prop="order_no" label="送货单号" width="140" />
+        <el-table-column prop="order_no" label="送货单号" width="140">
+          <template #default="{ row }">
+            <el-link type="primary" :underline="false" @click.stop="handleView(row)">
+              {{ row.order_no }}
+            </el-link>
+          </template>
+        </el-table-column>
         <el-table-column prop="customer.name" label="客户" min-width="120" />
         <el-table-column prop="order_date" label="下单日期" width="100" />
         <el-table-column prop="delivery_date" label="送货日期" width="100" />
@@ -116,15 +120,6 @@
             </el-button>
             <el-button
               v-if="row.status === 'draft'"
-              type="success"
-              link
-              size="small"
-              @click.stop="handleSubmit(row)"
-            >
-              提交
-            </el-button>
-            <el-button
-              v-if="row.status === 'submitted'"
               type="warning"
               link
               size="small"
@@ -133,7 +128,7 @@
               确认
             </el-button>
             <el-button
-              v-if="['draft', 'submitted'].includes(row.status)"
+              v-if="row.status === 'draft'"
               type="danger"
               link
               size="small"
@@ -167,15 +162,15 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, RefreshRight } from '@element-plus/icons-vue'
 import type { DeliveryOrder } from '@/types'
-import { getDeliveryOrders, submitDeliveryOrder, confirmDeliveryOrder, cancelDeliveryOrder } from '@/api/deliveryOrders'
+import { getDeliveryOrders, confirmDeliveryOrder, cancelDeliveryOrder } from '@/api/deliveryOrders'
 
 const router = useRouter()
 
 // 统计数据
 const stats = reactive({
   draftCount: 0,
-  submittedCount: 0,
   confirmedCount: 0,
+  cancelledCount: 0,
   totalAmount: '0'
 })
 
@@ -201,7 +196,6 @@ const loading = ref(false)
 const getStatusType = (status: string) => {
   const map: Record<string, string> = {
     draft: 'info',
-    submitted: 'warning',
     confirmed: 'success',
     cancelled: 'danger'
   }
@@ -212,7 +206,6 @@ const getStatusType = (status: string) => {
 const getStatusLabel = (status: string) => {
   const map: Record<string, string> = {
     draft: '草稿',
-    submitted: '已提交',
     confirmed: '已确认',
     cancelled: '已取消'
   }
@@ -222,15 +215,15 @@ const getStatusLabel = (status: string) => {
 // 获取统计数据
 const fetchStats = async () => {
   try {
-    const [draftRes, submittedRes, confirmedRes] = await Promise.all([
+    const [draftRes, confirmedRes, cancelledRes] = await Promise.all([
       getDeliveryOrders({ status: 'draft', size: 1 }),
-      getDeliveryOrders({ status: 'submitted', size: 1 }),
-      getDeliveryOrders({ status: 'confirmed', size: 1 })
+      getDeliveryOrders({ status: 'confirmed', size: 1 }),
+      getDeliveryOrders({ status: 'cancelled', size: 1 })
     ])
 
     stats.draftCount = draftRes.total
-    stats.submittedCount = submittedRes.total
     stats.confirmedCount = confirmedRes.total
+    stats.cancelledCount = cancelledRes.total
   } catch (error) {
     console.error('Failed to fetch stats:', error)
   }
@@ -309,31 +302,6 @@ const handleEdit = (row: DeliveryOrder) => {
   router.push(`/delivery-orders/${row.id}/edit`)
 }
 
-// 提交送货单
-const handleSubmit = async (row: DeliveryOrder) => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要提交送货单 "${row.order_no}" 吗？`,
-      '确认提交',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning',
-      }
-    )
-
-    await submitDeliveryOrder(row.id)
-    ElMessage.success('提交成功')
-    fetchOrderList()
-    fetchStats()
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      console.error('Failed to submit delivery order:', error)
-      ElMessage.error('提交失败')
-    }
-  }
-}
-
 // 确认送货单
 const handleConfirm = async (row: DeliveryOrder) => {
   try {
@@ -382,11 +350,6 @@ const handleCancel = async (row: DeliveryOrder) => {
       ElMessage.error('取消失败')
     }
   }
-}
-
-// 行点击
-const handleRowClick = (row: DeliveryOrder) => {
-  router.push(`/delivery-orders/${row.id}`)
 }
 
 onMounted(() => {

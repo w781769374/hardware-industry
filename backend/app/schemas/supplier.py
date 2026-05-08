@@ -17,6 +17,7 @@ class SupplierBase(BaseSchema):
     """供应商基础 Schema"""
     name: str = Field(..., min_length=1, max_length=100, description="供应商名称")
     code: Optional[str] = Field(None, max_length=50, description="供应商编码")
+    contact: Optional[str] = Field(None, max_length=50, description="兼容前端联系人")
     contact_person: Optional[str] = Field(None, max_length=50, description="联系人")
     phone: Optional[str] = Field(None, max_length=20, description="联系电话")
     mobile: Optional[str] = Field(None, max_length=20, description="手机")
@@ -28,8 +29,10 @@ class SupplierBase(BaseSchema):
     district: Optional[str] = Field(None, max_length=50, description="区县")
     website: Optional[str] = Field(None, max_length=100, description="网站")
     tax_number: Optional[str] = Field(None, max_length=50, description="税号")
+    tax_id: Optional[str] = Field(None, max_length=50, description="兼容前端税号")
     bank_name: Optional[str] = Field(None, max_length=100, description="开户行")
     bank_account: Optional[str] = Field(None, max_length=50, description="银行账号")
+    bank_info: Optional[str] = Field(None, max_length=200, description="兼容前端银行信息")
     payment_terms: Optional[str] = Field(None, max_length=100, description="付款条件")
     credit_limit: Optional[Decimal] = Field(None, ge=0, description="信用额度")
     settlement_mode: Optional[str] = Field(None, max_length=50, description="结算方式")
@@ -37,6 +40,7 @@ class SupplierBase(BaseSchema):
     level: Optional[str] = Field(None, max_length=20, description="供应商等级")
     main_products: Optional[str] = Field(None, max_length=500, description="主营产品")
     remark: Optional[str] = Field(None, max_length=500, description="备注")
+    remarks: Optional[str] = Field(None, max_length=500, description="兼容前端备注")
     is_active: bool = Field(default=True, description="是否启用")
 
     @field_validator('phone', 'mobile')
@@ -63,6 +67,7 @@ class SupplierUpdate(BaseUpdateSchema):
     """更新供应商 Schema"""
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     code: Optional[str] = Field(None, max_length=50)
+    contact: Optional[str] = Field(None, max_length=50)
     contact_person: Optional[str] = Field(None, max_length=50)
     phone: Optional[str] = Field(None, max_length=20)
     mobile: Optional[str] = Field(None, max_length=20)
@@ -74,8 +79,10 @@ class SupplierUpdate(BaseUpdateSchema):
     district: Optional[str] = Field(None, max_length=50)
     website: Optional[str] = Field(None, max_length=100)
     tax_number: Optional[str] = Field(None, max_length=50)
+    tax_id: Optional[str] = Field(None, max_length=50)
     bank_name: Optional[str] = Field(None, max_length=100)
     bank_account: Optional[str] = Field(None, max_length=50)
+    bank_info: Optional[str] = Field(None, max_length=200)
     payment_terms: Optional[str] = Field(None, max_length=100)
     credit_limit: Optional[Decimal] = Field(None, ge=0)
     settlement_mode: Optional[str] = Field(None, max_length=50)
@@ -83,6 +90,7 @@ class SupplierUpdate(BaseUpdateSchema):
     level: Optional[str] = Field(None, max_length=20)
     main_products: Optional[str] = Field(None, max_length=500)
     remark: Optional[str] = Field(None, max_length=500)
+    remarks: Optional[str] = Field(None, max_length=500)
     is_active: Optional[bool] = None
 
 

@@ -24,6 +24,12 @@ class ProductBase(BaseSchema):
     brand: Optional[str] = Field(None, max_length=50, description="品牌")
     barcode: Optional[str] = Field(None, max_length=50, description="条形码")
     description: Optional[str] = Field(None, max_length=500, description="描述")
+    purchase_price: Optional[Decimal] = Field(None, ge=0, description="采购价")
+    selling_price: Optional[Decimal] = Field(None, ge=0, description="销售价")
+    default_supplier_id: Optional[int] = Field(None, description="默认供应商ID")
+    unit_price: Optional[Decimal] = Field(None, ge=0, description="兼容前端单价")
+    cost_price: Optional[Decimal] = Field(None, ge=0, description="兼容前端成本价")
+    remarks: Optional[str] = Field(None, max_length=500, description="兼容前端备注")
     is_active: bool = Field(default=True, description="是否启用")
 
 
@@ -43,6 +49,12 @@ class ProductUpdate(BaseUpdateSchema):
     brand: Optional[str] = Field(None, max_length=50)
     barcode: Optional[str] = Field(None, max_length=50)
     description: Optional[str] = Field(None, max_length=500)
+    purchase_price: Optional[Decimal] = Field(None, ge=0)
+    selling_price: Optional[Decimal] = Field(None, ge=0)
+    default_supplier_id: Optional[int] = None
+    unit_price: Optional[Decimal] = Field(None, ge=0)
+    cost_price: Optional[Decimal] = Field(None, ge=0)
+    remarks: Optional[str] = Field(None, max_length=500)
     is_active: Optional[bool] = None
 
 

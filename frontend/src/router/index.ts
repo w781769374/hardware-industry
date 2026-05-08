@@ -59,6 +59,12 @@ const router = createRouter({
           meta: { title: '送货单管理', icon: 'Document' }
         },
         {
+          path: '/delivery-orders/create',
+          name: 'DeliveryOrderCreate',
+          component: () => import('@/views/deliveryOrders/DeliveryOrderForm.vue'),
+          meta: { title: '新建送货单', hidden: true }
+        },
+        {
           path: '/delivery-orders/:orderId',
           name: 'DeliveryOrderDetail',
           component: () => import('@/views/deliveryOrders/DeliveryOrderDetail.vue'),

@@ -37,6 +37,9 @@ export const getCustomerById = (id: number) => {
   return request.get<Customer>(`/customers/${id}`)
 }
 
+export const getCustomers = getCustomerList
+export const getCustomer = getCustomerById
+
 // 创建客户
 export const createCustomer = (data: CustomerCreateParams) => {
   return request.post<Customer>('/customers', data)
@@ -50,6 +53,12 @@ export const updateCustomer = (id: number, data: CustomerUpdateParams) => {
 // 删除客户
 export const deleteCustomer = (id: number) => {
   return request.delete(`/customers/${id}`)
+}
+
+export const searchCustomers = (keyword: string) => {
+  return request.get<PaginationResult<Customer>>('/customers', {
+    params: { keyword, page_size: 50 }
+  })
 }
 
 // 获取客户对账单

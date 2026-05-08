@@ -81,7 +81,7 @@ class DeliveryOrderBase(BaseSchema):
     total_amount: Optional[Decimal] = Field(None, ge=0, description="总金额")
     total_quantity: Optional[Decimal] = Field(None, ge=0, description="总数量")
     remark: Optional[str] = Field(None, max_length=500, description="备注")
-    status: str = Field(default="draft", description="状态: draft-草稿, processing-处理中, delivered-已送达, cancelled-已取消")
+    status: str = Field(default="draft", description="状态: draft-草稿, confirmed-已确认, cancelled-已取消")
     created_by: Optional[int] = Field(None, description="创建人ID")
     submitted_at: Optional[datetime] = Field(None, description="提交时间")
     confirmed_at: Optional[datetime] = Field(None, description="确认时间")
@@ -119,6 +119,7 @@ class DeliveryOrderUpdate(BaseUpdateSchema):
     """更新送货单 Schema"""
     customer_id: Optional[int] = None
     order_date: Optional[date] = None
+    delivery_date: Optional[date] = None
     order_no: Optional[str] = Field(None, max_length=50)
     reference_no: Optional[str] = Field(None, max_length=50)
     customer_order_no: Optional[str] = Field(None, max_length=50)
@@ -210,6 +211,5 @@ class DeliveryOrderStatistics(BaseSchema):
     total_count: int = Field(..., description="总数量")
     total_amount: Decimal = Field(..., description="总金额")
     draft_count: int = Field(..., description="草稿数量")
-    submitted_count: int = Field(..., description="已提交数量")
     confirmed_count: int = Field(..., description="已确认数量")
     cancelled_count: int = Field(..., description="已取消数量")

@@ -204,6 +204,24 @@ class StatementUpdate(BaseUpdateSchema):
     remark: Optional[str] = Field(None, max_length=500)
     item_ids: Optional[List[int]] = None
 
+    @field_validator('period_start', 'period_end', mode='before')
+    @classmethod
+    def parse_update_date(cls, value):
+        if value is None:
+            return None
+        if isinstance(value, date) and not isinstance(value, datetime):
+            return value
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, str):
+            try:
+                if 'T' in value:
+                    return datetime.fromisoformat(value.replace('Z', '+00:00')).date()
+                return datetime.strptime(value, '%Y-%m-%d').date()
+            except ValueError:
+                pass
+        return value
+
 
 class StatementInDB(StatementBase):
     """数据库中的对账单 Schema"""
@@ -231,7 +249,7 @@ class StatementResponse(StatementInDB, BaseResponseSchema):
 
 class StatementWithItems(StatementResponse):
     """包含明细的对账单响应"""
-    items: List[StatementItemResponse] = []
+    items: List[dict] = []
 
 
 class StatementWithCustomer(StatementWithItems):
@@ -259,16 +277,48 @@ class StatementSearchParams(BaseSchema):
 class StatementPreviewRequest(BaseSchema):
     """对账单预览请求"""
     customer_id: int = Field(..., description="客户ID")
-    start_date: date = Field(..., description="开始日期")
-    end_date: date = Field(..., description="结束日期")
+    period_start: date = Field(..., description="开始日期")
+    period_end: date = Field(..., description="结束日期")
+    start_date: Optional[date] = Field(None, description="开始日期(别名)")
+    end_date: Optional[date] = Field(None, description="结束日期(别名)")
+
+    @model_validator(mode='before')
+    @classmethod
+    def sync_date_aliases(cls, data):
+        if isinstance(data, dict):
+            if data.get('start_date') and not data.get('period_start'):
+                data['period_start'] = data['start_date']
+            if data.get('end_date') and not data.get('period_end'):
+                data['period_end'] = data['end_date']
+        return data
+
+    @field_validator('period_start', 'period_end', 'start_date', 'end_date', mode='before')
+    @classmethod
+    def parse_preview_date(cls, value):
+        if value is None:
+            return None
+        if isinstance(value, date) and not isinstance(value, datetime):
+            return value
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, str):
+            try:
+                if 'T' in value:
+                    return datetime.fromisoformat(value.replace('Z', '+00:00')).date()
+                return datetime.strptime(value, '%Y-%m-%d').date()
+            except ValueError:
+                pass
+        return value
 
 
 class StatementPreviewResponse(BaseSchema):
     """对账单预览响应"""
     customer_id: int
     customer_name: str
-    start_date: date
-    end_date: date
+    period_start: date
+    period_end: date
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
     opening_balance: Decimal
     items: List[dict] = []
     current_amount: Decimal

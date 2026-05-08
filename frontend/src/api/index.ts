@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { normalizeApiResponse, normalizeQueryParams } from './compat.js'
 
 // 创建axios实例
 const apiClient = axios.create({
@@ -16,6 +17,7 @@ apiClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
+    config.params = normalizeQueryParams(config.params)
     return config
   },
   (error) => {
@@ -26,7 +28,7 @@ apiClient.interceptors.request.use(
 // 响应拦截器
 apiClient.interceptors.response.use(
   (response) => {
-    return response.data
+    return normalizeApiResponse(response.data)
   },
   (error) => {
     if (error.response?.status === 401) {

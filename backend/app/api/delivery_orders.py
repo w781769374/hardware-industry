@@ -56,7 +56,7 @@ async def list_delivery_orders(
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
     customer_id: Optional[int] = Query(None, description="客户ID"),
-    status: Optional[str] = Query(None, description="状态: draft/submitted/confirmed/cancelled"),
+    status: Optional[str] = Query(None, description="状态: draft/confirmed/cancelled"),
     start_date: Optional[date] = Query(None, description="开始日期"),
     end_date: Optional[date] = Query(None, description="结束日期"),
     keyword: Optional[str] = Query(None, description="搜索关键词"),
@@ -111,6 +111,32 @@ async def list_delivery_orders(
         page=page,
         page_size=page_size,
         pages=pages
+    )
+
+
+@router.get("/customer/{customer_id}", response_model=DeliveryOrderListResponse)
+async def get_customer_delivery_orders_page(
+    customer_id: int,
+    status_filter: Optional[str] = Query(None, alias="status", description="状态筛选"),
+    db: AsyncSession = Depends(get_db)
+):
+    customer = await db.scalar(select(Customer).where(Customer.id == customer_id))
+    if not customer:
+        return DeliveryOrderListResponse(data=[], total=0, page=1, page_size=20, pages=0)
+
+    query = select(DeliveryOrder).where(DeliveryOrder.customer_id == customer_id)
+    if status_filter:
+        query = query.where(DeliveryOrder.status == status_filter)
+
+    result = await db.execute(query.order_by(DeliveryOrder.created_at.desc()))
+    orders = result.scalars().all()
+
+    return DeliveryOrderListResponse(
+        data=orders,
+        total=len(orders),
+        page=1,
+        page_size=20,
+        pages=1 if orders else 0
     )
 
 
@@ -298,9 +324,13 @@ async def update_delivery_order(
         order.total_amount = total_amount
 
     await db.commit()
-    await db.refresh(order)
 
-    return order
+    result = await db.execute(
+        select(DeliveryOrder)
+        .options(selectinload(DeliveryOrder.items))
+        .where(DeliveryOrder.id == order.id)
+    )
+    return result.scalar_one()
 
 
 @router.delete("/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -340,7 +370,7 @@ async def submit_delivery_order(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    提交送货单（pending -> processing）
+    兼容旧客户端的提交入口。新流程不再需要审批，提交等同于直接确认。
     """
     order = await db.scalar(
         select(DeliveryOrder).where(DeliveryOrder.id == order_id)
@@ -355,10 +385,11 @@ async def submit_delivery_order(
     if order.status not in ["draft", "pending"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"只有草稿状态的送货单可以提交，当前状态: {order.status}"
+            detail=f"只有草稿状态的送货单可以确认，当前状态: {order.status}"
         )
 
-    order.status = "processing"
+    order.status = "confirmed"
+    order.delivery_date = datetime.combine(date.today(), datetime.min.time())
     await db.commit()
     await db.refresh(order)
 
@@ -371,7 +402,7 @@ async def confirm_delivery_order(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    确认送货单（processing -> delivered）
+    确认送货单（draft -> confirmed）
     确认时自动扣减库存
     """
     from app.models.models import Inventory
@@ -388,10 +419,10 @@ async def confirm_delivery_order(
             detail=f"送货单ID {order_id} 不存在"
         )
 
-    if order.status not in ["processing", "delivering"]:
+    if order.status not in ["draft", "pending", "processing", "delivering"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"只有处理中状态的送货单可以确认，当前状态: {order.status}"
+            detail=f"只有草稿状态的送货单可以确认，当前状态: {order.status}"
         )
 
     # 扣减库存
@@ -408,7 +439,7 @@ async def confirm_delivery_order(
             )
             inventory = Inventory(
                 product_id=item.product_id,
-                quantity=Decimal("0"),
+                quantity=item.quantity,
                 location=None,
                 min_quantity=None,
                 max_quantity=None
@@ -431,8 +462,8 @@ async def confirm_delivery_order(
         inventory.quantity -= item.quantity
         inventory.last_updated = datetime.now()
 
-    order.status = "delivered"
-    order.delivery_date = datetime.now()
+    order.status = "confirmed"
+    order.delivery_date = datetime.combine(date.today(), datetime.min.time())
     await db.commit()
     await db.refresh(order)
 

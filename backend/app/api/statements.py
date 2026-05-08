@@ -8,6 +8,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, or_, func
+from sqlalchemy.orm import selectinload
 
 from app.database import get_db
 from app.models.models import Statement, DeliveryOrder, DeliveryOrderItem, Customer
@@ -116,6 +117,87 @@ async def list_statements(
     )
 
 
+@router.post("/preview", response_model=StatementPreviewResponse)
+async def preview_statement_before_id(
+    preview_data: StatementPreviewRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    customer = await db.scalar(
+        select(Customer).where(Customer.id == preview_data.customer_id)
+    )
+    if not customer:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"客户ID {preview_data.customer_id} 不存在"
+        )
+
+    result = await db.execute(
+        select(DeliveryOrder).where(
+            and_(
+                DeliveryOrder.customer_id == preview_data.customer_id,
+                DeliveryOrder.status != "cancelled",
+                DeliveryOrder.order_date >= preview_data.period_start,
+                DeliveryOrder.order_date <= preview_data.period_end
+            )
+        ).order_by(DeliveryOrder.order_date)
+    )
+    delivery_orders = result.scalars().all()
+
+    if not delivery_orders:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="没有送货单"
+        )
+
+    opening_balance = Decimal("0")
+    current_amount = sum(order.total_amount for order in delivery_orders)
+
+    return StatementPreviewResponse(
+        customer_id=preview_data.customer_id,
+        customer_name=customer.name,
+        period_start=preview_data.period_start,
+        period_end=preview_data.period_end,
+        opening_balance=opening_balance,
+        items=[
+            {
+                "id": order.id,
+                "delivery_order_id": order.id,
+                "delivery_no": order.order_no,
+                "delivery_date": order.order_date,
+                "amount": float(order.total_amount)
+            }
+            for order in delivery_orders
+        ],
+        current_amount=current_amount,
+        total_receivable=opening_balance + current_amount
+    )
+
+
+@router.get("/customer/{customer_id}", response_model=StatementListResponse)
+async def get_customer_statements(
+    customer_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    customer = await db.scalar(select(Customer).where(Customer.id == customer_id))
+    if not customer:
+        return StatementListResponse(data=[], total=0, page=1, page_size=20, pages=0)
+
+    result = await db.execute(
+        select(Statement)
+        .where(Statement.customer_id == customer_id)
+        .order_by(Statement.created_at.desc())
+    )
+    statements = result.scalars().all()
+
+    return StatementListResponse(
+        data=statements,
+        total=len(statements),
+        page=1,
+        page_size=20,
+        pages=1 if statements else 0
+    )
+
+
 @router.post("", response_model=StatementResponse, status_code=status.HTTP_201_CREATED)
 async def create_statement(
     statement_data: StatementCreate,
@@ -125,6 +207,12 @@ async def create_statement(
     创建对账单
     """
     # 验证客户是否存在
+    if statement_data.period_end < statement_data.period_start:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="对账结束日期不能早于开始日期"
+        )
+
     customer = await db.scalar(select(Customer).where(Customer.id == statement_data.customer_id))
     if not customer:
         raise HTTPException(
@@ -204,7 +292,9 @@ async def get_statement(
     获取对账单详情（包含明细）
     """
     statement = await db.scalar(
-        select(Statement).where(Statement.id == statement_id)
+        select(Statement)
+        .options(selectinload(Statement.customer))
+        .where(Statement.id == statement_id)
     )
 
     if not statement:
@@ -231,6 +321,10 @@ async def get_statement(
         id=statement.id,
         statement_no=statement.statement_no,
         customer_id=statement.customer_id,
+        period_start=statement.period_start,
+        period_end=statement.period_end,
+        year=statement.year,
+        month=statement.month,
         customer_name=statement.customer.name if statement.customer else None,
         customer_code=statement.customer.code if statement.customer else None,
         start_date=statement.start_date,
@@ -241,6 +335,7 @@ async def get_statement(
         total_receivable=statement.total_receivable,
         received_amount=statement.received_amount,
         closing_balance=statement.closing_balance,
+        total_amount=statement.total_amount,
         delivery_count=len(delivery_orders),
         status=statement.status,
         remark=statement.remark,
@@ -283,7 +378,7 @@ async def update_statement(
     if statement.status != "draft":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"只有草稿状态的对账单可以修改，当前状态: {statement.status}"
+            detail=f"不能修改关键信息，当前状态: {statement.status}"
         )
 
     # 更新字段
@@ -324,7 +419,7 @@ async def delete_statement(
     if statement.status != "draft":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"只有草稿状态的对账单可以删除，当前状态: {statement.status}"
+            detail=f"不能删除，当前状态: {statement.status}"
         )
 
     await db.delete(statement)
@@ -336,7 +431,7 @@ async def delete_statement(
 @router.post("/{statement_id}/confirm", response_model=StatementResponse)
 async def confirm_statement(
     statement_id: int,
-    confirm_data: StatementConfirmRequest,
+    confirm_data: Optional[StatementConfirmRequest] = None,
     db: AsyncSession = Depends(get_db)
 ):
     """
@@ -359,8 +454,38 @@ async def confirm_statement(
         )
 
     statement.status = "confirmed"
-    statement.confirmed_by = confirm_data.confirmed_by
+    statement.confirmed_by = confirm_data.confirmed_by if confirm_data else None
     statement.confirmed_at = datetime.now()
+
+    await db.commit()
+    await db.refresh(statement)
+
+    return statement
+
+
+@router.post("/{statement_id}/paid", response_model=StatementResponse)
+async def mark_statement_paid(
+    statement_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    statement = await db.scalar(
+        select(Statement).where(Statement.id == statement_id)
+    )
+
+    if not statement:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"对账单ID {statement_id} 不存在"
+        )
+
+    if statement.status != "confirmed":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"只有已确认状态的对账单可以标记为已付款，当前状态: {statement.status}"
+        )
+
+    statement.status = "paid"
+    statement.settled_at = datetime.now()
 
     await db.commit()
     await db.refresh(statement)

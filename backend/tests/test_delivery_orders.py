@@ -195,7 +195,7 @@ async def test_delete_delivery_order(client: AsyncClient, db_session: AsyncSessi
 
 @pytest.mark.asyncio
 async def test_submit_delivery_order(client: AsyncClient, db_session: AsyncSession):
-    """测试提交送货单"""
+    """测试旧提交入口直接确认送货单"""
     # 创建测试数据
     customer = Customer(name="测试客户6", code="TEST_CUST6", contact_person="孙八", phone="13400134000")
     product = Product(name="测试产品6", category="测试分类", unit="件", selling_price=200.00)
@@ -224,12 +224,12 @@ async def test_submit_delivery_order(client: AsyncClient, db_session: AsyncSessi
     assert response.status_code == 201
     order_id = response.json()["id"]
     
-    # 提交送货单
+    # 旧提交入口兼容为直接确认
     response = await client.post(f"/api/delivery-orders/{order_id}/submit")
     
     assert response.status_code == 200
     data = response.json()
-    assert data["status"] == "processing"
+    assert data["status"] == "confirmed"
 
 
 @pytest.mark.asyncio
@@ -245,7 +245,7 @@ async def test_confirm_delivery_order(client: AsyncClient, db_session: AsyncSess
     await db_session.refresh(customer)
     await db_session.refresh(product)
     
-    # 创建并提交送货单
+    # 创建送货单
     order_data = {
         "customer_id": customer.id,
         "order_date": date.today().isoformat(),
@@ -263,16 +263,50 @@ async def test_confirm_delivery_order(client: AsyncClient, db_session: AsyncSess
     assert response.status_code == 201
     order_id = response.json()["id"]
     
-    # 提交送货单
-    response = await client.post(f"/api/delivery-orders/{order_id}/submit")
-    assert response.status_code == 200
-    
-    # 确认送货单
+    # 草稿送货单可直接确认
     response = await client.post(f"/api/delivery-orders/{order_id}/confirm")
     
     assert response.status_code == 200
     data = response.json()
-    assert data["status"] == "delivered"
+    assert data["status"] == "confirmed"
+    assert data["delivery_date"] is not None
+
+
+@pytest.mark.asyncio
+async def test_confirm_draft_delivery_order_without_submit(client: AsyncClient, db_session: AsyncSession):
+    """测试草稿送货单不需要提交审批即可直接确认"""
+    customer = Customer(name="免审批客户", code="TEST_CUST_NO_APPROVAL", contact_person="许一", phone="13100000001")
+    product = Product(name="免审批产品", category="测试分类", unit="件", selling_price=80.00)
+
+    db_session.add(customer)
+    db_session.add(product)
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    order_data = {
+        "customer_id": customer.id,
+        "order_date": date.today().isoformat(),
+        "items": [
+            {
+                "product_id": product.id,
+                "quantity": 2,
+                "unit_price": 80.00,
+                "remark": "直接确认"
+            }
+        ]
+    }
+
+    response = await client.post("/api/delivery-orders", json=order_data)
+    assert response.status_code == 201
+    created_order = response.json()
+    assert created_order["status"] == "draft"
+
+    response = await client.post(f"/api/delivery-orders/{created_order['id']}/confirm")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "confirmed"
     assert data["delivery_date"] is not None
 
 

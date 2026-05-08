@@ -260,8 +260,8 @@ class DeliveryOrder(BaseModel):
     order_date: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, comment='订单日期')
     delivery_date: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, comment='实际送货日期')
 
-    # 状态: pending(待处理), processing(处理中), delivered(已送货), cancelled(已取消)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default='pending', comment='状态')
+    # 状态: draft(草稿), confirmed(已确认), cancelled(已取消)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default='draft', comment='状态')
 
     # 金额
     total_amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='总金额')
@@ -295,7 +295,7 @@ class DeliveryOrder(BaseModel):
 
     @validates('status')
     def validate_status(self, key, status):
-        allowed = ['draft', 'pending', 'processing', 'delivered', 'cancelled']
+        allowed = ['draft', 'confirmed', 'cancelled', 'pending', 'processing', 'delivered']
         if status not in allowed:
             raise ValueError(f'无效的状态，允许的值为: {", ".join(allowed)}')
         return status
@@ -460,10 +460,17 @@ class Statement(BaseModel):
 
     @validates('status')
     def validate_status(self, key, status):
-        allowed = ['draft', 'confirmed', 'sent', 'settled']
+        allowed = ['draft', 'confirmed', 'sent', 'settled', 'paid']
         if status not in allowed:
             raise ValueError(f'无效的状态，允许的值为: {", ".join(allowed)}')
         return status
+
+    def __init__(self, **kwargs):
+        period_start = kwargs.get('period_start')
+        if period_start is not None:
+            kwargs.setdefault('year', period_start.year)
+            kwargs.setdefault('month', period_start.month)
+        super().__init__(**kwargs)
 
     @validates('period_end')
     def validate_period(self, key, period_end):
@@ -475,12 +482,12 @@ class Statement(BaseModel):
     @property
     def start_date(self):
         """兼容返回 period_start"""
-        return self.period_start
+        return self.period_start.date() if isinstance(self.period_start, datetime) else self.period_start
 
     @property
     def end_date(self):
         """兼容返回 period_end"""
-        return self.period_end
+        return self.period_end.date() if isinstance(self.period_end, datetime) else self.period_end
     def to_dict(self):
         """转换为字典"""
         base = super().to_dict()

@@ -17,6 +17,20 @@ from app.schemas.product import (
 router = APIRouter()
 
 
+def _product_model_data(product_data) -> dict:
+    data = product_data.model_dump(exclude_unset=True)
+
+    if data.get("product_code") is None and data.get("code"):
+        data["product_code"] = data["code"]
+    if data.get("selling_price") is None and data.get("unit_price") is not None:
+        data["selling_price"] = data["unit_price"]
+    if data.get("purchase_price") is None and data.get("cost_price") is not None:
+        data["purchase_price"] = data["cost_price"]
+
+    model_fields = set(Product.__mapper__.columns.keys())
+    return {field: value for field, value in data.items() if field in model_fields}
+
+
 @router.get("", response_model=ProductListResponse)
 async def list_products(
     page: int = Query(1, ge=1, description="页码"),
@@ -45,7 +59,6 @@ async def list_products(
         keyword_filter = or_(
             Product.name.ilike(f"%{keyword}%"),
             Product.product_code.ilike(f"%{keyword}%"),
-            Product.code.ilike(f"%{keyword}%"),
             Product.specification.ilike(f"%{keyword}%")
         )
         conditions.append(keyword_filter)
@@ -55,9 +68,6 @@ async def list_products(
 
     if category:
         conditions.append(Product.category == category)
-
-    if brand:
-        conditions.append(Product.brand == brand)
 
     if is_active is not None:
         conditions.append(Product.is_active == is_active)
@@ -110,29 +120,21 @@ async def create_product(
     - 其他字段...
     """
     # 检查产品编号是否已存在
-    if product_data.product_code:
-        existing = await db.scalar(
-            select(Product).where(Product.product_code == product_data.product_code)
-        )
-        if existing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"产品编号 '{product_data.product_code}' 已存在"
-            )
+    product_model_data = _product_model_data(product_data)
+    product_code = product_model_data.get("product_code")
 
-    # 检查编码是否已存在（向后兼容）
-    if product_data.code:
+    if product_code:
         existing = await db.scalar(
-            select(Product).where(Product.code == product_data.code)
+            select(Product).where(Product.product_code == product_code)
         )
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"产品编码 '{product_data.code}' 已存在"
+                detail=f"产品编号 '{product_code}' 已存在"
             )
 
     # 创建产品
-    product = Product(**product_data.model_dump())
+    product = Product(**product_model_data)
     db.add(product)
     await db.commit()
     await db.refresh(product)
@@ -186,34 +188,23 @@ async def update_product(
         )
 
     # 检查产品编号是否冲突
-    if product_data.product_code and product_data.product_code != product.product_code:
-        existing = await db.scalar(
-            select(Product).where(
-                and_(Product.product_code == product_data.product_code, Product.id != product_id)
-            )
-        )
-        if existing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"产品编号 '{product_data.product_code}' 已被其他产品使用"
-            )
+    product_model_data = _product_model_data(product_data)
+    product_code = product_model_data.get("product_code")
 
-    # 检查编码是否冲突（向后兼容）
-    if product_data.code and product_data.code != product.code:
+    if product_code and product_code != product.product_code:
         existing = await db.scalar(
             select(Product).where(
-                and_(Product.code == product_data.code, Product.id != product_id)
+                and_(Product.product_code == product_code, Product.id != product_id)
             )
         )
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"产品编码 '{product_data.code}' 已被其他产品使用"
+                detail=f"产品编号 '{product_code}' 已被其他产品使用"
             )
 
     # 更新字段
-    update_data = product_data.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
+    for field, value in product_model_data.items():
         setattr(product, field, value)
 
     await db.commit()
@@ -295,7 +286,6 @@ async def search_products_simple(
             or_(
                 Product.name.ilike(f"%{keyword}%"),
                 Product.product_code.ilike(f"%{keyword}%"),
-                Product.code.ilike(f"%{keyword}%"),
                 Product.specification.ilike(f"%{keyword}%")
             )
         )

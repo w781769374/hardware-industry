@@ -5,7 +5,10 @@
 
 from typing import AsyncGenerator
 
+from sqlalchemy import Boolean, DateTime, Integer, Numeric, String, inspect, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import (
+    AsyncConnection,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
@@ -91,6 +94,72 @@ class DatabaseManager:
 db_manager = DatabaseManager()
 
 
+def _sqlite_default_for_column(column) -> str:
+    if column.server_default is not None:
+        return f" DEFAULT {column.server_default.arg}"
+
+    if column.default is not None and column.default.is_scalar:
+        value = column.default.arg
+        if isinstance(value, bool):
+            return f" DEFAULT {1 if value else 0}"
+        if isinstance(value, (int, float)):
+            return f" DEFAULT {value}"
+        if isinstance(value, str):
+            return f" DEFAULT '{value}'"
+
+    if isinstance(column.type, (Integer, Numeric, Boolean)):
+        return " DEFAULT 0"
+    if isinstance(column.type, String):
+        return " DEFAULT ''"
+    if isinstance(column.type, DateTime):
+        return " DEFAULT CURRENT_TIMESTAMP"
+    return " DEFAULT ''"
+
+
+def _sync_sqlite_schema(sync_conn: Connection, metadata) -> None:
+    inspector = inspect(sync_conn)
+    existing_tables = set(inspector.get_table_names())
+
+    for table in metadata.sorted_tables:
+        if table.name not in existing_tables:
+            continue
+
+        existing_columns = {column["name"] for column in inspector.get_columns(table.name)}
+        for column in table.columns:
+            if column.name in existing_columns:
+                continue
+
+            column_type = column.type.compile(dialect=sync_conn.dialect)
+            nullable = "" if column.nullable else " NOT NULL"
+            default = "" if column.nullable else _sqlite_default_for_column(column)
+            sync_conn.execute(
+                text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {column_type}{nullable}{default}')
+            )
+
+    if "statements" in existing_tables:
+        statement_columns = {column["name"] for column in inspector.get_columns("statements")}
+        if {"year", "month", "period_start"}.issubset(statement_columns):
+            sync_conn.execute(
+                text(
+                    """
+                    UPDATE statements
+                    SET
+                        year = CAST(strftime('%Y', period_start) AS INTEGER),
+                        month = CAST(strftime('%m', period_start) AS INTEGER)
+                    WHERE (year IS NULL OR year = 0 OR month IS NULL OR month = 0)
+                        AND period_start IS NOT NULL
+                    """
+                )
+            )
+
+
+async def ensure_sqlite_schema(conn: AsyncConnection, metadata) -> None:
+    """Add columns introduced after an existing local SQLite DB was created."""
+    if conn.dialect.name != "sqlite":
+        return
+    await conn.run_sync(_sync_sqlite_schema, metadata)
+
+
 async def init_db() -> None:
     """初始化数据库
 
@@ -101,6 +170,7 @@ async def init_db() -> None:
     async with db_manager.engine.begin() as conn:
         # 创建所有表
         await conn.run_sync(Base.metadata.create_all)
+        await ensure_sqlite_schema(conn, Base.metadata)
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

@@ -1,5 +1,6 @@
 import axios, { AxiosInstance, AxiosError, AxiosResponse } from 'axios'
 import { ElMessage, ElLoading } from 'element-plus'
+import { normalizeApiResponse, normalizeQueryParams } from '@/api/compat.js'
 
 // 创建 axios 实例
 const request: AxiosInstance = axios.create({
@@ -50,6 +51,8 @@ request.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`
     }
 
+    config.params = normalizeQueryParams(config.params)
+
     return config
   },
   (error) => {
@@ -64,7 +67,7 @@ request.interceptors.response.use(
     removePending(response.config)
 
     // 直接返回响应数据
-    return response.data
+    return normalizeApiResponse(response.data)
   },
   (error: AxiosError) => {
     // 移除已完成的请求

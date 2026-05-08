@@ -10,9 +10,6 @@
         <el-button v-if="canEdit" type="primary" @click="handleEdit">
           编辑
         </el-button>
-        <el-button v-if="canSubmit" type="success" @click="handleSubmit">
-          提交
-        </el-button>
         <el-button v-if="canConfirm" type="warning" @click="handleConfirm">
           确认
         </el-button>
@@ -107,12 +104,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import type { DeliveryOrder } from '@/types'
-import { getDeliveryOrder, submitDeliveryOrder, confirmDeliveryOrder, cancelDeliveryOrder } from '@/api/deliveryOrders'
+import { getDeliveryOrder, confirmDeliveryOrder, cancelDeliveryOrder } from '@/api/deliveryOrders'
 
 const route = useRoute()
 const router = useRouter()
@@ -128,22 +125,18 @@ const order = ref<DeliveryOrder>({} as DeliveryOrder)
 
 // 操作记录（模拟数据）
 const activities = ref([
-  { content: '创建送货单', timestamp: '2024-01-15 10:30:00', type: 'primary' },
-  { content: '提交审批', timestamp: '2024-01-15 11:00:00', type: 'success' },
-  { content: '审批通过', timestamp: '2024-01-15 14:00:00', type: 'warning' },
+  { content: '创建送货单', timestamp: '2024-01-15 10:30:00', type: 'primary' }
 ])
 
 // 计算属性：权限控制
 const canEdit = computed(() => order.value.status === 'draft')
-const canSubmit = computed(() => order.value.status === 'draft')
-const canConfirm = computed(() => order.value.status === 'submitted')
-const canCancel = computed(() => ['draft', 'submitted'].includes(order.value.status))
+const canConfirm = computed(() => order.value.status === 'draft')
+const canCancel = computed(() => order.value.status === 'draft')
 
 // 获取状态类型
 const getStatusType = (status: string) => {
   const map: Record<string, string> = {
     draft: 'info',
-    submitted: 'warning',
     confirmed: 'success',
     cancelled: 'danger'
   }
@@ -154,7 +147,6 @@ const getStatusType = (status: string) => {
 const getStatusLabel = (status: string) => {
   const map: Record<string, string> = {
     draft: '草稿',
-    submitted: '已提交',
     confirmed: '已确认',
     cancelled: '已取消'
   }
@@ -197,26 +189,6 @@ const handleEdit = () => {
 // 查看
 const handleView = (row: DeliveryOrder) => {
   router.push(`/delivery-orders/${row.id}`)
-}
-
-// 提交
-const handleSubmit = async () => {
-  try {
-    await ElMessageBox.confirm('确定要提交此送货单吗？', '确认提交', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    })
-
-    await submitDeliveryOrder(order.value.id)
-    ElMessage.success('提交成功')
-    fetchOrderDetail()
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      console.error('Failed to submit order:', error)
-      ElMessage.error('提交失败')
-    }
-  }
 }
 
 // 确认
