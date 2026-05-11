@@ -48,6 +48,144 @@ class ExcelService:
         cell.alignment = alignment or self.left_alignment
         cell.border = self.border
 
+    def _display_number(self, value):
+        """Return integral numbers as int so Excel does not show a dangling decimal point."""
+        if value is None:
+            return 0
+        numeric = Decimal(str(value))
+        if numeric == numeric.to_integral_value():
+            return int(numeric)
+        return float(numeric)
+
+    def _configure_a4_print(self, ws, print_area: str) -> None:
+        """Make exported forms open ready for A4 landscape printing."""
+        ws.print_area = print_area
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.page_setup.paperSize = ws.PAPERSIZE_A4
+        ws.page_setup.orientation = "landscape"
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
+        ws.page_margins.left = 0.15
+        ws.page_margins.right = 0.15
+        ws.page_margins.top = 0.25
+        ws.page_margins.bottom = 0.25
+        ws.page_margins.header = 0.1
+        ws.page_margins.footer = 0.1
+        ws.sheet_view.view = "pageLayout"
+
+    def export_delivery_order_excel(self, order: DeliveryOrder) -> bytes:
+        """导出送货单明细，版式接近纸质送货单。"""
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "送货单"
+
+        widths = {
+            'A': 6, 'B': 18, 'C': 18, 'D': 28, 'E': 12,
+            'F': 10, 'G': 10, 'H': 10, 'I': 10, 'J': 14, 'K': 14
+        }
+        for col, width in widths.items():
+            ws.column_dimensions[col].width = width
+
+        normal_font = Font(name="宋体", size=10)
+        bold_font = Font(name="宋体", size=10, bold=True)
+
+        ws.merge_cells('A1:K1')
+        ws['A1'] = "东莞市文灿精密五金制品有限公司"
+        ws['A1'].font = Font(name="宋体", size=18, bold=True)
+        ws['A1'].alignment = self.center_alignment
+
+        ws.merge_cells('A2:K2')
+        ws['A2'] = "ADD：长安镇上沙福安街18号109        TED:186 6686 6311"
+        ws['A2'].font = Font(name="宋体", size=11, bold=True)
+        ws['A2'].alignment = self.center_alignment
+
+        ws.merge_cells('A3:K3')
+        ws['A3'] = "送  货  单"
+        ws['A3'].font = Font(name="宋体", size=16, bold=True)
+        ws['A3'].alignment = self.center_alignment
+
+        customer = order.customer
+        delivery_date = order.delivery_date.date() if hasattr(order.delivery_date, "date") else order.delivery_date
+        order_date = order.order_date.date() if hasattr(order.order_date, "date") else order.order_date
+        info_rows = [
+            ("客户名称：", customer.name if customer else "", "", "", "", "", "", "单    号：", order.order_no),
+            ("客户地址：", customer.address if customer else "", "", "", "", "", "", "送货日期：", delivery_date or order_date or ""),
+        ]
+        for row_index, row_data in enumerate(info_rows, 4):
+            for col_index, value in enumerate(row_data, 1):
+                cell = ws.cell(row=row_index, column=col_index, value=value)
+                cell.font = bold_font if col_index in (1, 8) else normal_font
+                cell.alignment = self.left_alignment
+
+        header_row = 6
+        headers = [
+            "序号", "采购单号", "客户料号", "品名规格", "订单数量(pcs)",
+            "已出货数量", "现出货数量(pcs)", "未出货数量(pcs)", "单位", "包装明细", "备注"
+        ]
+        for col_index, header in enumerate(headers, 1):
+            cell = ws.cell(row=header_row, column=col_index, value=header)
+            cell.font = bold_font
+            cell.alignment = self.center_alignment
+            cell.border = self.border
+
+        current_row = header_row + 1
+        total_quantity = 0
+        for index, item in enumerate(order.items or [], 1):
+            product = item.product
+            quantity = self._display_number(item.quantity or 0)
+            total_quantity += quantity
+            values = [
+                index,
+                "",
+                product.product_code if product else "",
+                f"{product.name if product else ''} {product.specification if product and product.specification else ''}".strip(),
+                quantity,
+                0,
+                quantity,
+                0,
+                product.unit if product else "",
+                "",
+                item.remark or "",
+            ]
+            for col_index, value in enumerate(values, 1):
+                cell = ws.cell(row=current_row, column=col_index, value=value)
+                cell.font = normal_font
+                cell.alignment = self.center_alignment if col_index != 4 else self.left_alignment
+                cell.border = self.border
+                if col_index in (5, 6, 7, 8):
+                    cell.number_format = "General"
+            current_row += 1
+
+        total_row = current_row
+        ws.merge_cells(start_row=total_row, start_column=1, end_row=total_row, end_column=4)
+        ws.cell(row=total_row, column=1, value="合计（RMB）大写：")
+        ws.cell(row=total_row, column=5, value=self._display_number(total_quantity)).number_format = "General"
+        ws.cell(row=total_row, column=7, value=self._display_number(total_quantity)).number_format = "General"
+        ws.merge_cells(start_row=total_row, start_column=8, end_row=total_row, end_column=11)
+        ws.cell(row=total_row, column=8, value=f"总金额：¥{float(order.total_amount or 0):,.2f}")
+        for row in ws.iter_rows(min_row=total_row, max_row=total_row, min_col=1, max_col=11):
+            for cell in row:
+                cell.font = bold_font
+                cell.alignment = self.center_alignment
+                cell.border = self.border
+
+        note_row = total_row + 1
+        ws.merge_cells(start_row=note_row, start_column=1, end_row=note_row, end_column=11)
+        note_cell = ws.cell(row=note_row, column=1, value="温馨提示：如以上货物有异议，请于三天内提出，超期则作默认。")
+        note_cell.font = bold_font
+        note_cell.border = self.border
+
+        sign_row = note_row + 3
+        ws.cell(row=sign_row, column=1, value="审核：").font = Font(name="宋体", size=16, bold=True)
+        ws.cell(row=sign_row, column=4, value="制表：").font = Font(name="宋体", size=16, bold=True)
+        ws.cell(row=sign_row, column=8, value="收货单位：").font = Font(name="宋体", size=16, bold=True)
+        self._configure_a4_print(ws, f"A1:K{sign_row}")
+
+        excel_buffer = io.BytesIO()
+        wb.save(excel_buffer)
+        excel_buffer.seek(0)
+        return excel_buffer.getvalue()
+
     def export_statement_excel(self, statement_data: Dict[str, Any]) -> bytes:
         """导出对账单Excel"""
         wb = Workbook()
@@ -167,6 +305,125 @@ class ExcelService:
         wb.save(excel_buffer)
         excel_buffer.seek(0)
         
+        return excel_buffer.getvalue()
+
+    def export_statement_excel(self, statement_data: Dict[str, Any]) -> bytes:
+        """导出月份对账单，版式参考客户提供的 Excel。"""
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "对账单"
+
+        widths = {
+            'A': 6, 'B': 11, 'C': 18, 'D': 18, 'E': 38,
+            'F': 10, 'G': 10, 'H': 13, 'I': 18
+        }
+        for col, width in widths.items():
+            ws.column_dimensions[col].width = width
+
+        statement = statement_data['statement']
+        customer = statement_data.get('customer') or statement.customer
+        delivery_orders = statement_data['delivery_orders']
+
+        title_font = Font(name="宋体", size=22, bold=True)
+        subtitle_font = Font(name="宋体", size=11, bold=True)
+        header_font = Font(name="宋体", size=10, bold=True)
+        normal_font = Font(name="宋体", size=10)
+        amount_font = Font(name="宋体", size=10, bold=True)
+
+        ws.merge_cells('A1:I1')
+        ws['A1'] = "东莞市文灿精密五金制品有限公司"
+        ws['A1'].font = title_font
+        ws['A1'].alignment = self.center_alignment
+
+        ws.merge_cells('A2:I2')
+        ws['A2'] = "TEL： 186 6686 6311        ADD： 东莞市长安镇上沙福安街18号109"
+        ws['A2'].font = subtitle_font
+        ws['A2'].alignment = self.center_alignment
+
+        ws.merge_cells('A3:I3')
+        ws['A3'] = f"{statement.period_start.year}-{statement.period_start.month:02d}月份对账单"
+        ws['A3'].font = Font(name="宋体", size=16, bold=True)
+        ws['A3'].alignment = self.center_alignment
+
+        ws.merge_cells('A4:E4')
+        ws['A4'] = f"TO： {customer.name if customer else ''}"
+        ws['A4'].font = subtitle_font
+        ws.merge_cells('A5:C5')
+        ws['A5'] = f"ATTN： {customer.contact_person if customer and customer.contact_person else ''}"
+        ws['A5'].font = subtitle_font
+        ws.merge_cells('G5:I5')
+        ws['G5'] = f"制表日期： {datetime.now().strftime('%Y年%m月%d日')}"
+        ws['G5'].font = subtitle_font
+        ws['G5'].alignment = self.center_alignment
+
+        header_row = 6
+        headers = ["序号", "送货日期", "送货单号", "采购单号", "品名规格", "送货数量", "单价", "金额(RMB)", "备注"]
+        for col_index, header in enumerate(headers, 1):
+            cell = ws.cell(row=header_row, column=col_index, value=header)
+            cell.font = header_font
+            cell.alignment = self.center_alignment
+            cell.border = self.border
+
+        current_row = header_row + 1
+        line_no = 1
+        total_amount = 0
+        for order in delivery_orders:
+            for item in order.items:
+                product = item.product
+                delivery_date = order.order_date.date() if hasattr(order.order_date, "date") else order.order_date
+                amount = float(item.amount or 0)
+                total_amount += amount
+                row_data = [
+                    line_no,
+                    delivery_date,
+                    order.order_no,
+                    item.remark or "",
+                    f"{product.product_code if product else ''}  {product.name if product else ''} {product.specification if product and product.specification else ''}".strip(),
+                    self._display_number(item.quantity or 0),
+                    self._display_number(item.unit_price or 0),
+                    self._display_number(amount),
+                    order.remark or "",
+                ]
+                for col_index, value in enumerate(row_data, 1):
+                    cell = ws.cell(row=current_row, column=col_index, value=value)
+                    cell.font = normal_font
+                    cell.alignment = self.center_alignment if col_index != 5 else self.left_alignment
+                    cell.border = self.border
+                    if col_index == 2:
+                        cell.number_format = "yyyy-mm-dd"
+                    if col_index == 6:
+                        cell.number_format = "General"
+                    if col_index in (7, 8):
+                        cell.number_format = 'General'
+                        cell.alignment = self.right_alignment
+                line_no += 1
+                current_row += 1
+
+        total_row = current_row + 1
+        ws.merge_cells(start_row=total_row, start_column=1, end_row=total_row, end_column=6)
+        ws.cell(row=total_row, column=1, value="")
+        ws.cell(row=total_row, column=8, value=total_amount)
+        ws.cell(row=total_row, column=8).font = amount_font
+        ws.cell(row=total_row, column=8).number_format = '¥#,##0.00'
+        ws.cell(row=total_row, column=8).alignment = self.right_alignment
+        ws.cell(row=total_row, column=7, value="总金额").font = amount_font
+        ws.cell(row=total_row, column=7).alignment = self.center_alignment
+        for row in ws.iter_rows(min_row=total_row, max_row=total_row, min_col=1, max_col=9):
+            for cell in row:
+                cell.border = self.border
+
+        sign_row = total_row + 3
+        ws.merge_cells(start_row=sign_row, start_column=1, end_row=sign_row, end_column=2)
+        ws.cell(row=sign_row, column=1, value="审核：").font = Font(name="宋体", size=16, bold=True)
+        ws.merge_cells(start_row=sign_row, start_column=3, end_row=sign_row, end_column=5)
+        ws.cell(row=sign_row, column=3, value="制表： 李怡琪").font = Font(name="宋体", size=16, bold=True)
+        ws.merge_cells(start_row=sign_row, start_column=6, end_row=sign_row, end_column=9)
+        ws.cell(row=sign_row, column=6, value="客户回签：").font = Font(name="宋体", size=16, bold=True)
+        self._configure_a4_print(ws, f"A1:I{sign_row}")
+
+        excel_buffer = io.BytesIO()
+        wb.save(excel_buffer)
+        excel_buffer.seek(0)
         return excel_buffer.getvalue()
 
     def export_ledger_excel(self, ledger_data: Dict[str, Any]) -> bytes:

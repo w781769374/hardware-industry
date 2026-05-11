@@ -7,10 +7,23 @@ export interface PaginationParams {
 
 export interface PaginationResult<T> {
   data: T[]
+  items?: T[]
   total: number
   page: number
   page_size: number
   pages: number
+}
+
+export interface QueryParams extends PaginationParams {
+  size?: number
+  keyword?: string
+  status?: string
+  customer_id?: number
+  [key: string]: any
+}
+
+export interface PaginatedResponse<T> extends PaginationResult<T> {
+  items: T[]
 }
 
 // 客户类型
@@ -37,11 +50,17 @@ export interface Customer {
 export interface Product {
   id: number
   name: string
+  product_code?: string
+  code?: string
+  customer_id?: number
   category?: string
   specification?: string
   unit: string
   purchase_price?: number
   selling_price?: number
+  unit_price?: number
+  cost_price?: number
+  remarks?: string
   default_supplier_id?: number
   is_active: boolean
   created_at: string
@@ -70,7 +89,7 @@ export interface DeliveryOrder {
   customer?: Customer
   order_date: string
   delivery_date?: string
-  status: 'pending' | 'processing' | 'delivered' | 'cancelled'
+  status: 'draft' | 'pending' | 'processing' | 'delivered' | 'confirmed' | 'reconciled' | 'cancelled'
   total_amount: number
   items?: DeliveryOrderItem[]
   remark?: string

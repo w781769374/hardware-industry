@@ -6,9 +6,12 @@ from typing import Optional, List
 from datetime import date, datetime
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, or_, func
 from sqlalchemy.orm import selectinload
+import io
+from urllib.parse import quote
 
 from app.database import get_db
 from app.models.models import DeliveryOrder, DeliveryOrderItem, Product, Customer
@@ -19,6 +22,14 @@ from app.schemas.delivery_order import (
 )
 
 router = APIRouter()
+
+
+def _ensure_product_belongs_to_customer(product: Product, customer_id: int) -> None:
+    if product.customer_id is not None and product.customer_id != customer_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Product '{product.name}' is not bound to this customer",
+        )
 
 
 async def generate_order_no(db: AsyncSession) -> str:
@@ -170,6 +181,9 @@ async def create_delivery_order(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"产品 '{product.name}' 已失效，无法选择"
                 )
+            target_customer_id = order_data.customer_id or order.customer_id
+            _ensure_product_belongs_to_customer(product, target_customer_id)
+            _ensure_product_belongs_to_customer(product, order_data.customer_id)
 
     # 生成单号
     order_no = order_data.order_no or await generate_order_no(db)
@@ -218,12 +232,53 @@ async def create_delivery_order(
     # 重新查询以加载关联数据
     result = await db.execute(
         select(DeliveryOrder)
-        .options(selectinload(DeliveryOrder.items))
+        .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
         .where(DeliveryOrder.id == order.id)
     )
     order_with_items = result.scalar_one()
 
     return order_with_items
+
+
+@router.post("/{order_id}/export-excel")
+async def export_delivery_order_excel(
+    order_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    result = await db.execute(
+        select(DeliveryOrder)
+        .options(
+            selectinload(DeliveryOrder.customer),
+            selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product)
+        )
+        .where(DeliveryOrder.id == order_id)
+    )
+    order = result.scalar_one_or_none()
+
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"送货单ID {order_id} 不存在"
+        )
+
+    if order.status not in ["delivered", "confirmed", "reconciled"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="送货单送出后才可以导出"
+        )
+
+    from app.services.excel_service import ExcelService
+    excel_bytes = ExcelService().export_delivery_order_excel(order)
+    customer_name = order.customer.name if order.customer else "未知客户"
+    filename = f"送货单_{order.order_no}_{customer_name}.xlsx"
+
+    return StreamingResponse(
+        io.BytesIO(excel_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"
+        }
+    )
 
 
 @router.get("/{order_id}", response_model=DeliveryOrderWithItems)
@@ -274,10 +329,10 @@ async def update_delivery_order(
         )
 
     # 只有草稿状态可以修改
-    if order.status != "pending":
+    if order.status not in ["draft", "pending", "delivered"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"只有草稿状态的送货单可以修改，当前状态: {order.status}"
+            detail=f"Delivery order cannot be edited after confirmation, current status: {order.status}"
         )
 
     # 更新字段
@@ -327,7 +382,7 @@ async def update_delivery_order(
 
     result = await db.execute(
         select(DeliveryOrder)
-        .options(selectinload(DeliveryOrder.items))
+        .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
         .where(DeliveryOrder.id == order.id)
     )
     return result.scalar_one()
@@ -352,7 +407,7 @@ async def delete_delivery_order(
         )
 
     # 只有草稿状态可以删除
-    if order.status != "pending":
+    if order.status not in ["draft", "pending"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"只有草稿状态的送货单可以删除，当前状态: {order.status}"
@@ -388,7 +443,7 @@ async def submit_delivery_order(
             detail=f"只有草稿状态的送货单可以确认，当前状态: {order.status}"
         )
 
-    order.status = "confirmed"
+    order.status = "delivered"
     order.delivery_date = datetime.combine(date.today(), datetime.min.time())
     await db.commit()
     await db.refresh(order)
@@ -419,7 +474,7 @@ async def confirm_delivery_order(
             detail=f"送货单ID {order_id} 不存在"
         )
 
-    if order.status not in ["draft", "pending", "processing", "delivering"]:
+    if order.status not in ["draft", "pending", "processing", "delivering", "delivered"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"只有草稿状态的送货单可以确认，当前状态: {order.status}"

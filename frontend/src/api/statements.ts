@@ -14,11 +14,9 @@ export const getStatement = (id: number): Promise<Statement> => {
 // 创建对账单
 export const createStatement = (data: {
   customer_id: number
-  statement_date: string
-  start_date?: string
-  end_date?: string
-  total_amount?: string
-  remarks?: string
+  period_start: string
+  period_end: string
+  remark?: string
   delivery_order_ids: number[]
 }): Promise<Statement> => {
   return apiClient.post('/statements', data)
@@ -50,8 +48,9 @@ export const settleStatement = (id: number): Promise<Statement> => {
 }
 
 // 获取客户列表（用于下拉选择）
-export const getCustomersForStatement = (): Promise<Customer[]> => {
-  return apiClient.get('/customers', { params: { size: 1000 } })
+export const getCustomersForStatement = async (): Promise<Customer[]> => {
+  const page = await apiClient.get('/customers', { params: { size: 100 } })
+  return page.items || page.data || []
 }
 
 // 获取客户的待对账送货单
@@ -62,7 +61,7 @@ export const getPendingDeliveryOrders = (customerId: number, startDate?: string,
       status: 'confirmed',
       start_date: startDate,
       end_date: endDate,
-      size: 1000,
+      size: 100,
     },
   })
 }

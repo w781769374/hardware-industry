@@ -39,3 +39,8 @@ worktrees/
 # Build
 dist/
 build/
+
+# Frontend local dependencies/cache
+node_modules/
+frontend/node_modules/
+frontend/.npm-cache/

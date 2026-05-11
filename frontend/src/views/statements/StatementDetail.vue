@@ -158,6 +158,7 @@ import { ArrowLeft, Download } from '@element-plus/icons-vue'
 import type { Statement, DeliveryOrder } from '@/types'
 import { getStatement, confirmStatement, sendStatement, settleStatement, deleteStatement, exportStatementExcel } from '@/api/statements'
 import { getDeliveryOrders } from '@/api/deliveryOrders'
+import { formatDate, formatDateTime } from '@/utils/dateTime'
 
 const route = useRoute()
 const router = useRouter()
@@ -167,6 +168,10 @@ const statementId = computed(() => Number(route.params.statementId))
 const loading = ref(false)
 const statement = ref<Statement | null>(null)
 const deliveryOrders = ref<DeliveryOrder[]>([])
+const activeStatementId = computed(() => {
+  if (statement.value?.id) return statement.value.id
+  return Number.isFinite(statementId.value) && statementId.value > 0 ? statementId.value : undefined
+})
 
 // 计算属性 - 权限控制
 const canEdit = computed(() => statement.value?.status === 'draft')
@@ -198,11 +203,15 @@ const activities = computed(() => {
 
 // 获取对账单详情
 const fetchStatementDetail = async () => {
-  if (!statementId.value) return
+  const id = activeStatementId.value
+  if (!id) {
+    router.replace('/statements')
+    return
+  }
 
   loading.value = true
   try {
-    const res = await getStatement(statementId.value)
+    const res = await getStatement(id)
     statement.value = res
 
     // 获取关联的送货单
@@ -223,7 +232,7 @@ const fetchRelatedDeliveryOrders = async () => {
       customer_id: statement.value.customer_id,
       start_date: statement.value.period_start,
       end_date: statement.value.period_end,
-      size: 1000
+      size: 100
     })
     deliveryOrders.value = res.items || []
   } catch (error) {
@@ -257,6 +266,7 @@ const getDeliveryOrderStatusType = (status?: string) => {
     draft: 'info',
     submitted: 'warning',
     confirmed: 'success',
+    reconciled: 'primary',
     cancelled: 'danger'
   }
   return map[status || ''] || 'info'
@@ -265,24 +275,15 @@ const getDeliveryOrderStatusType = (status?: string) => {
 const getDeliveryOrderStatusLabel = (status?: string) => {
   const map: Record<string, string> = {
     draft: '草稿',
-    submitted: '已提交',
+    submitted: '已送出',
     confirmed: '已确认',
+    reconciled: '已对账',
     cancelled: '已取消'
   }
   return map[status || ''] || status
 }
 
 // 格式化方法
-const formatDate = (date?: string) => {
-  if (!date) return '-'
-  return new Date(date).toLocaleDateString('zh-CN')
-}
-
-const formatDateTime = (date?: string) => {
-  if (!date) return '-'
-  return new Date(date).toLocaleString('zh-CN')
-}
-
 const formatMoney = (amount?: number) => {
   if (amount === undefined || amount === null) return '0.00'
   return amount.toFixed(2)
@@ -290,11 +291,17 @@ const formatMoney = (amount?: number) => {
 
 // 事件处理
 const goBack = () => {
-  router.back()
+  router.push('/statements')
 }
 
 const handleEdit = () => {
-  router.push(`/statements/${statementId.value}/edit`)
+  const id = activeStatementId.value
+  if (!id) {
+    ElMessage.error('对账单ID无效，无法编辑')
+    router.push('/statements')
+    return
+  }
+  router.push(`/statements/${id}/edit`)
 }
 
 const handleView = () => {
@@ -302,10 +309,14 @@ const handleView = () => {
 }
 
 const handleExport = async () => {
-  if (!statementId.value) return
+  const id = activeStatementId.value
+  if (!id) {
+    ElMessage.error('对账单ID无效，无法导出')
+    return
+  }
 
   try {
-    const blob = await exportStatementExcel(statementId.value)
+    const blob = await exportStatementExcel(id)
     // 创建下载链接
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -325,6 +336,12 @@ const handleExport = async () => {
 }
 
 const handleConfirm = async () => {
+  const id = activeStatementId.value
+  if (!id) {
+    ElMessage.error('对账单ID无效，无法确认')
+    return
+  }
+
   try {
     await ElMessageBox.confirm(
       `确定要确认对账单 "${statement.value?.statement_no}" 吗？`,
@@ -336,7 +353,7 @@ const handleConfirm = async () => {
       }
     )
 
-    await confirmStatement(statementId.value)
+    await confirmStatement(id)
     ElMessage.success('确认成功')
     fetchStatementDetail()
   } catch (error: any) {
@@ -348,6 +365,12 @@ const handleConfirm = async () => {
 }
 
 const handleSend = async () => {
+  const id = activeStatementId.value
+  if (!id) {
+    ElMessage.error('对账单ID无效，无法发送')
+    return
+  }
+
   try {
     await ElMessageBox.confirm(
       `确定要发送对账单 "${statement.value?.statement_no}" 给客户吗？`,
@@ -359,7 +382,7 @@ const handleSend = async () => {
       }
     )
 
-    await sendStatement(statementId.value)
+    await sendStatement(id)
     ElMessage.success('发送成功')
     fetchStatementDetail()
   } catch (error: any) {
@@ -371,6 +394,12 @@ const handleSend = async () => {
 }
 
 const handleSettle = async () => {
+  const id = activeStatementId.value
+  if (!id) {
+    ElMessage.error('对账单ID无效，无法结算')
+    return
+  }
+
   try {
     await ElMessageBox.confirm(
       `确定要结算对账单 "${statement.value?.statement_no}" 吗？结算后单据将完成。`,
@@ -382,7 +411,7 @@ const handleSettle = async () => {
       }
     )
 
-    await settleStatement(statementId.value)
+    await settleStatement(id)
     ElMessage.success('结算成功')
     fetchStatementDetail()
   } catch (error: any) {
@@ -394,6 +423,12 @@ const handleSettle = async () => {
 }
 
 const handleDelete = async () => {
+  const id = activeStatementId.value
+  if (!id) {
+    ElMessage.error('对账单ID无效，无法删除')
+    return
+  }
+
   try {
     await ElMessageBox.confirm(
       `确定要删除对账单 "${statement.value?.statement_no}" 吗？此操作不可恢复。`,
@@ -405,7 +440,7 @@ const handleDelete = async () => {
       }
     )
 
-    await deleteStatement(statementId.value)
+    await deleteStatement(id)
     ElMessage.success('删除成功')
     router.push('/statements')
   } catch (error: any) {

@@ -11,6 +11,7 @@ from .base import (
     BaseSchema, BaseCreateSchema, BaseUpdateSchema,
     BaseResponseSchema, PaginatedResponse
 )
+from .product import ProductResponse
 
 
 class DeliveryOrderItemBase(BaseSchema):
@@ -64,7 +65,7 @@ class DeliveryOrderItemInDB(DeliveryOrderItemBase):
 
 class DeliveryOrderItemResponse(DeliveryOrderItemInDB, BaseResponseSchema):
     """送货单明细响应 Schema"""
-    pass
+    product: Optional[ProductResponse] = None
 
 
 class DeliveryOrderBase(BaseSchema):

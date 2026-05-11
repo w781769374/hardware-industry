@@ -187,6 +187,7 @@ class StatementBase(BaseSchema):
 class StatementCreate(StatementBase, BaseCreateSchema):
     """创建对账单 Schema"""
     item_ids: Optional[List[int]] = Field(default=[], description="关联的送货单明细ID列表")
+    delivery_order_ids: Optional[List[int]] = Field(default=[], description="关联的送货单ID列表")
 
 
 class StatementUpdate(BaseUpdateSchema):

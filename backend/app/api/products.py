@@ -2,13 +2,14 @@
 """
 产品管理 API 路由
 """
+from datetime import date
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, or_, func
 
 from app.database import get_db
-from app.models.models import Product
+from app.models.models import Customer, Product
 from app.schemas.product import (
     ProductCreate, ProductUpdate, ProductResponse, ProductListResponse,
     ProductSearchParams, ProductSummary
@@ -31,6 +32,36 @@ def _product_model_data(product_data) -> dict:
     return {field: value for field, value in data.items() if field in model_fields}
 
 
+async def generate_product_code(db: AsyncSession) -> str:
+    today = date.today()
+    date_prefix = f"P{today.strftime('%Y%m%d')}"
+    result = await db.execute(
+        select(Product.product_code)
+        .where(Product.product_code.like(f"{date_prefix}%"))
+        .order_by(Product.product_code.desc())
+    )
+    last_code = result.scalar()
+    if last_code:
+        try:
+            new_seq = int(last_code[-4:]) + 1
+        except ValueError:
+            new_seq = 1
+    else:
+        new_seq = 1
+    return f"{date_prefix}{new_seq:04d}"
+
+
+async def ensure_customer_exists(db: AsyncSession, customer_id: Optional[int]) -> None:
+    if customer_id is None:
+        return
+    customer = await db.scalar(select(Customer).where(Customer.id == customer_id))
+    if not customer:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Customer ID {customer_id} does not exist",
+        )
+
+
 @router.get("", response_model=ProductListResponse)
 async def list_products(
     page: int = Query(1, ge=1, description="页码"),
@@ -39,6 +70,7 @@ async def list_products(
     product_code: Optional[str] = Query(None, description="产品编号"),
     category: Optional[str] = Query(None, description="分类"),
     brand: Optional[str] = Query(None, description="品牌"),
+    customer_id: Optional[int] = Query(None, description="客户ID"),
     is_active: Optional[bool] = Query(None, description="是否启用"),
     db: AsyncSession = Depends(get_db)
 ):
@@ -68,6 +100,9 @@ async def list_products(
 
     if category:
         conditions.append(Product.category == category)
+
+    if customer_id is not None:
+        conditions.append(Product.customer_id == customer_id)
 
     if is_active is not None:
         conditions.append(Product.is_active == is_active)
@@ -122,6 +157,11 @@ async def create_product(
     # 检查产品编号是否已存在
     product_model_data = _product_model_data(product_data)
     product_code = product_model_data.get("product_code")
+    await ensure_customer_exists(db, product_model_data.get("customer_id"))
+
+    if not product_code:
+        product_code = await generate_product_code(db)
+        product_model_data["product_code"] = product_code
 
     if product_code:
         existing = await db.scalar(
@@ -190,6 +230,7 @@ async def update_product(
     # 检查产品编号是否冲突
     product_model_data = _product_model_data(product_data)
     product_code = product_model_data.get("product_code")
+    await ensure_customer_exists(db, product_model_data.get("customer_id"))
 
     if product_code and product_code != product.product_code:
         existing = await db.scalar(

@@ -42,6 +42,9 @@ class Customer(BaseModel):
     statements: Mapped[List['Statement']] = relationship(
         'Statement', back_populates='customer'
     )
+    products: Mapped[List['Product']] = relationship(
+        'Product', back_populates='customer'
+    )
 
     # 索引
     __table_args__ = (
@@ -135,12 +138,14 @@ class Product(BaseModel):
 
     # 默认供应商
     default_supplier_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('suppliers.id'), nullable=True, comment='默认供应商ID')
+    customer_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('customers.id'), nullable=True, comment='客户ID')
 
     # 状态
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, comment='是否启用')
 
     # 关系
     default_supplier: Mapped[Optional['Supplier']] = relationship('Supplier', back_populates='products')
+    customer: Mapped[Optional['Customer']] = relationship('Customer', back_populates='products')
     inventory_items: Mapped[List['Inventory']] = relationship('Inventory', back_populates='product', lazy='dynamic')
     delivery_items: Mapped[List['DeliveryOrderItem']] = relationship('DeliveryOrderItem', back_populates='product', lazy='dynamic')
 
@@ -148,6 +153,7 @@ class Product(BaseModel):
     __table_args__ = (
         Index('idx_product_name', 'name'),
         Index('idx_product_code', 'product_code'),
+        Index('idx_product_customer', 'customer_id'),
         Index('idx_product_category', 'category'),
         Index('idx_product_active', 'is_active'),
     )
@@ -164,6 +170,22 @@ class Product(BaseModel):
             raise ValueError(f'{key}不能为负数')
         return price
 
+    @property
+    def code(self):
+        return self.product_code
+
+    @property
+    def unit_price(self):
+        return self.selling_price
+
+    @property
+    def cost_price(self):
+        return self.purchase_price
+
+    @property
+    def remarks(self):
+        return None
+
     def to_dict(self):
         """转换为字典"""
         base = super().to_dict()
@@ -176,6 +198,7 @@ class Product(BaseModel):
             'purchase_price': float(self.purchase_price) if self.purchase_price else None,
             'selling_price': float(self.selling_price) if self.selling_price else None,
             'default_supplier_id': self.default_supplier_id,
+            'customer_id': self.customer_id,
             'is_active': self.is_active,
         })
         return base
@@ -295,7 +318,7 @@ class DeliveryOrder(BaseModel):
 
     @validates('status')
     def validate_status(self, key, status):
-        allowed = ['draft', 'confirmed', 'cancelled', 'pending', 'processing', 'delivered']
+        allowed = ['draft', 'confirmed', 'cancelled', 'pending', 'processing', 'delivered', 'reconciled']
         if status not in allowed:
             raise ValueError(f'无效的状态，允许的值为: {", ".join(allowed)}')
         return status

@@ -1,32 +1,44 @@
 import apiClient from './index'
 import type { Product, QueryParams, PaginatedResponse } from '@/types'
 
-// 获取产品列表
-export const getProducts = (params?: QueryParams): Promise<PaginatedResponse<Product>> => {
-  return apiClient.get('/products', { params })
+const normalizeProduct = (product: Product): Product => ({
+  ...product,
+  code: product.code || product.product_code,
+  unit_price: product.unit_price ?? product.selling_price,
+  cost_price: product.cost_price ?? product.purchase_price
+})
+
+const normalizeProductPage = (page: PaginatedResponse<Product>): PaginatedResponse<Product> => ({
+  ...page,
+  items: (page.items || page.data || []).map(normalizeProduct),
+  data: (page.data || page.items || []).map(normalizeProduct)
+})
+
+export const getProducts = async (params?: QueryParams): Promise<PaginatedResponse<Product>> => {
+  const page = await apiClient.get('/products', { params })
+  return normalizeProductPage(page)
 }
 
-// 获取产品详情
-export const getProduct = (id: number): Promise<Product> => {
-  return apiClient.get(`/products/${id}`)
+export const getProduct = async (id: number): Promise<Product> => {
+  const product = await apiClient.get(`/products/${id}`)
+  return normalizeProduct(product)
 }
 
-// 创建产品
-export const createProduct = (data: Partial<Product>): Promise<Product> => {
-  return apiClient.post('/products', data)
+export const createProduct = async (data: Partial<Product>): Promise<Product> => {
+  const product = await apiClient.post('/products', data)
+  return normalizeProduct(product)
 }
 
-// 更新产品
-export const updateProduct = (id: number, data: Partial<Product>): Promise<Product> => {
-  return apiClient.put(`/products/${id}`, data)
+export const updateProduct = async (id: number, data: Partial<Product>): Promise<Product> => {
+  const product = await apiClient.put(`/products/${id}`, data)
+  return normalizeProduct(product)
 }
 
-// 删除产品
 export const deleteProduct = (id: number): Promise<void> => {
   return apiClient.delete(`/products/${id}`)
 }
 
-// 搜索产品
-export const searchProducts = (keyword: string): Promise<Product[]> => {
-  return apiClient.get('/products', { params: { keyword, size: 50 } })
+export const searchProducts = async (keyword: string, customerId?: number): Promise<Product[]> => {
+  const page = await getProducts({ keyword, customer_id: customerId, size: 50 } as QueryParams)
+  return page.items
 }

@@ -117,6 +117,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
+import { formatDateTime } from '@/utils/dateTime'
 
 // 搜索表单
 const searchForm = reactive({
@@ -135,13 +136,6 @@ const pagination = reactive({
 // 表格数据
 const loading = ref(false)
 const tableData = ref<any[]>([])
-
-// 日期时间格式化
-const formatDateTime = (dateStr: string) => {
-  if (!dateStr) return '-'
-  const date = new Date(dateStr)
-  return date.toLocaleString('zh-CN')
-}
 
 // 获取列表数据
 const fetchData = async () => {

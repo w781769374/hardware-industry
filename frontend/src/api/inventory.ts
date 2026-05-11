@@ -27,6 +27,7 @@ export const createInventory = (data: { product_id: number; quantity: number; mi
 }
 
 // 获取所有产品（用于库存管理下拉选择）
-export const getProductsForInventory = (): Promise<Product[]> => {
-  return apiClient.get('/products', { params: { size: 1000 } })
+export const getProductsForInventory = async (): Promise<Product[]> => {
+  const page = await apiClient.get('/products', { params: { size: 100 } })
+  return page.items || page.data || []
 }

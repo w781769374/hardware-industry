@@ -112,6 +112,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import type { Statement } from '@/types'
+import { formatDate } from '@/utils/dateTime'
 
 // 搜索表单
 const searchForm = reactive({
@@ -145,13 +146,6 @@ const getStatusLabel = (status: string) => {
 
 const getStatusType = (status: string) => {
   return statusMap[status]?.type || 'info'
-}
-
-// 日期格式化
-const formatDate = (dateStr: string) => {
-  if (!dateStr) return '-'
-  const date = new Date(dateStr)
-  return date.toLocaleDateString('zh-CN')
 }
 
 // 获取列表数据

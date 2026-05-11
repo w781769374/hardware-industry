@@ -27,6 +27,7 @@ class ProductBase(BaseSchema):
     purchase_price: Optional[Decimal] = Field(None, ge=0, description="采购价")
     selling_price: Optional[Decimal] = Field(None, ge=0, description="销售价")
     default_supplier_id: Optional[int] = Field(None, description="默认供应商ID")
+    customer_id: Optional[int] = Field(None, description="客户ID")
     unit_price: Optional[Decimal] = Field(None, ge=0, description="兼容前端单价")
     cost_price: Optional[Decimal] = Field(None, ge=0, description="兼容前端成本价")
     remarks: Optional[str] = Field(None, max_length=500, description="兼容前端备注")
@@ -52,6 +53,7 @@ class ProductUpdate(BaseUpdateSchema):
     purchase_price: Optional[Decimal] = Field(None, ge=0)
     selling_price: Optional[Decimal] = Field(None, ge=0)
     default_supplier_id: Optional[int] = None
+    customer_id: Optional[int] = None
     unit_price: Optional[Decimal] = Field(None, ge=0)
     cost_price: Optional[Decimal] = Field(None, ge=0)
     remarks: Optional[str] = Field(None, max_length=500)
@@ -81,6 +83,7 @@ class ProductSummary(BaseSchema):
     code: Optional[str] = None
     specification: Optional[str] = None
     unit: str
+    customer_id: Optional[int] = None
 
 
 class ProductListResponse(PaginatedResponse):

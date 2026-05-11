@@ -13,6 +13,9 @@
         <el-button v-if="canConfirm" type="warning" @click="handleConfirm">
           确认
         </el-button>
+        <el-button v-if="canExport" type="success" @click="handleExport">
+          <el-icon><Download /></el-icon>导出明细
+        </el-button>
         <el-button v-if="canCancel" type="danger" @click="handleCancel">
           取消
         </el-button>
@@ -37,13 +40,13 @@
         <el-descriptions :column="3" border>
           <el-descriptions-item label="送货单号">{{ order.order_no }}</el-descriptions-item>
           <el-descriptions-item label="客户名称">{{ order.customer?.name }}</el-descriptions-item>
-          <el-descriptions-item label="联系人">{{ order.customer?.contact }}</el-descriptions-item>
+          <el-descriptions-item label="联系人">{{ order.customer?.contact_person || '-' }}</el-descriptions-item>
           <el-descriptions-item label="联系电话">{{ order.customer?.phone }}</el-descriptions-item>
           <el-descriptions-item label="下单日期">{{ order.order_date }}</el-descriptions-item>
           <el-descriptions-item label="送货日期">{{ order.delivery_date || '-' }}</el-descriptions-item>
           <el-descriptions-item label="创建时间">{{ formatDateTime(order.created_at) }}</el-descriptions-item>
           <el-descriptions-item label="更新时间">{{ formatDateTime(order.updated_at) }}</el-descriptions-item>
-          <el-descriptions-item label="备注" :span="3">{{ order.remarks || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="备注" :span="3">{{ order.remark || '-' }}</el-descriptions-item>
         </el-descriptions>
       </el-card>
 
@@ -57,21 +60,30 @@
         </template>
         <el-table :data="order.items" stripe border>
           <el-table-column type="index" width="50" />
-          <el-table-column prop="product.code" label="产品编码" width="120" />
-          <el-table-column prop="product.name" label="产品名称" min-width="150" />
-          <el-table-column prop="product.specification" label="规格" width="120" />
+          <el-table-column label="产品编码" width="120">
+            <template #default="{ row }">{{ row.product?.product_code || row.product?.code || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="产品名称" min-width="150">
+            <template #default="{ row }">{{ row.product?.name || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="规格" width="120">
+            <template #default="{ row }">{{ row.product?.specification || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="单位" width="80">
+            <template #default="{ row }">{{ row.product?.unit || '-' }}</template>
+          </el-table-column>
           <el-table-column prop="quantity" label="数量" width="100" align="center" />
           <el-table-column prop="unit_price" label="单价" width="100" align="right">
             <template #default="{ row }">
               ¥{{ row.unit_price }}
             </template>
           </el-table-column>
-          <el-table-column prop="total_amount" label="小计" width="100" align="right">
+          <el-table-column prop="amount" label="小计" width="100" align="right">
             <template #default="{ row }">
-              ¥{{ row.total_amount }}
+              ¥{{ row.amount }}
             </template>
           </el-table-column>
-          <el-table-column prop="remarks" label="备注" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
         </el-table>
         <div class="summary">
           <div class="summary-item">
@@ -107,9 +119,10 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft } from '@element-plus/icons-vue'
+import { ArrowLeft, Download } from '@element-plus/icons-vue'
 import type { DeliveryOrder } from '@/types'
-import { getDeliveryOrder, confirmDeliveryOrder, cancelDeliveryOrder } from '@/api/deliveryOrders'
+import { getDeliveryOrder, cancelDeliveryOrder, exportDeliveryOrderExcel } from '@/api/deliveryOrders'
+import { formatDateTime } from '@/utils/dateTime'
 
 const route = useRoute()
 const router = useRouter()
@@ -129,14 +142,16 @@ const activities = ref([
 ])
 
 // 计算属性：权限控制
-const canEdit = computed(() => order.value.status === 'draft')
-const canConfirm = computed(() => order.value.status === 'draft')
-const canCancel = computed(() => order.value.status === 'draft')
+const canEdit = computed(() => ['draft', 'delivered'].includes(order.value.status))
+const canConfirm = computed(() => order.value.status === 'delivered')
+const canCancel = computed(() => ['draft', 'delivered'].includes(order.value.status))
+const canExport = computed(() => ['delivered', 'confirmed', 'reconciled'].includes(order.value.status))
 
 // 获取状态类型
 const getStatusType = (status: string) => {
   const map: Record<string, string> = {
     draft: 'info',
+    delivered: 'warning',
     confirmed: 'success',
     cancelled: 'danger'
   }
@@ -146,18 +161,12 @@ const getStatusType = (status: string) => {
 // 获取状态标签
 const getStatusLabel = (status: string) => {
   const map: Record<string, string> = {
-    draft: '草稿',
+    draft: '未送出',
+    delivered: '待确认',
     confirmed: '已确认',
     cancelled: '已取消'
   }
   return map[status] || status
-}
-
-// 格式化日期时间
-const formatDateTime = (dateStr: string) => {
-  if (!dateStr) return '-'
-  const date = new Date(dateStr)
-  return date.toLocaleString('zh-CN')
 }
 
 // 获取送货单详情
@@ -186,28 +195,35 @@ const handleEdit = () => {
   router.push(`/delivery-orders/${order.value.id}/edit`)
 }
 
-// 查看
-const handleView = (row: DeliveryOrder) => {
-  router.push(`/delivery-orders/${row.id}`)
-}
-
 // 确认
 const handleConfirm = async () => {
-  try {
-    await ElMessageBox.confirm('确定要确认此送货单吗？', '确认单据', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    })
+  router.push(`/delivery-orders/${order.value.id}/edit?confirm=1`)
+}
 
-    await confirmDeliveryOrder(order.value.id)
-    ElMessage.success('确认成功')
-    fetchOrderDetail()
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      console.error('Failed to confirm order:', error)
-      ElMessage.error('确认失败')
-    }
+const downloadBlob = (blob: Blob, filename: string) => {
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  window.URL.revokeObjectURL(url)
+}
+
+const handleExport = async () => {
+  if (!order.value.id) {
+    ElMessage.error('送货单ID无效，无法导出')
+    return
+  }
+
+  try {
+    const blob = await exportDeliveryOrderExcel(order.value.id)
+    downloadBlob(blob, `送货单_${order.value.order_no || ''}.xlsx`)
+    ElMessage.success('导出成功')
+  } catch (error) {
+    console.error('Failed to export delivery order:', error)
+    ElMessage.error('导出失败')
   }
 }
 
@@ -229,11 +245,6 @@ const handleCancel = async () => {
       ElMessage.error('取消失败')
     }
   }
-}
-
-// 行点击
-const handleRowClick = (row: DeliveryOrder) => {
-  router.push(`/delivery-orders/${row.id}`)
 }
 
 onMounted(() => {

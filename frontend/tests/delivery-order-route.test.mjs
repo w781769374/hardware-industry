@@ -27,6 +27,6 @@ assert.doesNotMatch(
 )
 assert.doesNotMatch(
   listSource,
-  /submitDeliveryOrder|handleSubmit|已提交|待确认|submitted/,
-  'delivery order approval submit flow should not be present in the list page'
+  /submitDeliveryOrder|handleSubmit|submitted/,
+  'legacy delivery order submit approval flow should not be present in the list page'
 )

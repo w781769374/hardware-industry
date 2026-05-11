@@ -6,8 +6,9 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timedelta
+from decimal import Decimal
 
-from app.models.models import Customer, DeliveryOrder, Statement
+from app.models.models import Customer, Product, DeliveryOrder, DeliveryOrderItem, Statement
 
 
 @pytest.mark.asyncio
@@ -18,6 +19,17 @@ async def test_create_statement(client: AsyncClient, db_session: AsyncSession):
     db_session.add(customer)
     await db_session.commit()
     await db_session.refresh(customer)
+
+    order = DeliveryOrder(
+        order_no="TEST_STMT_CREATE_ORDER",
+        customer_id=customer.id,
+        order_date=datetime.now() - timedelta(days=1),
+        status="confirmed",
+        total_amount=100,
+    )
+    db_session.add(order)
+    await db_session.commit()
+    await db_session.refresh(order)
     
     # 创建测试期间
     period_start = datetime.now() - timedelta(days=30)
@@ -27,7 +39,8 @@ async def test_create_statement(client: AsyncClient, db_session: AsyncSession):
         "customer_id": customer.id,
         "period_start": period_start.isoformat(),
         "period_end": period_end.isoformat(),
-        "remark": "测试对账单"
+        "remark": "测试对账单",
+        "delivery_order_ids": [order.id],
     }
     
     response = await client.post("/api/statements", json=statement_data)
@@ -409,3 +422,165 @@ async def test_get_customer_statements_nonexistent_customer(client: AsyncClient,
     data = response.json()
     assert data["total"] == 0
     assert len(data["data"]) == 0
+
+
+@pytest.mark.asyncio
+async def test_create_statement_uses_selected_confirmed_orders_and_marks_them_reconciled(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    customer = Customer(name="Statement Customer", code="STMT-CUST")
+    product = Product(
+        name="Statement Product",
+        product_code="STMT-PROD",
+        specification="M3",
+        customer=customer,
+        unit="pcs",
+        selling_price=2,
+    )
+    db_session.add_all([customer, product])
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    selected_order = DeliveryOrder(
+        order_no="STMT-ORDER-SELECTED",
+        customer_id=customer.id,
+        order_date=datetime(2026, 5, 1),
+        status="confirmed",
+        total_amount=20,
+    )
+    unselected_order = DeliveryOrder(
+        order_no="STMT-ORDER-UNSELECTED",
+        customer_id=customer.id,
+        order_date=datetime(2026, 5, 2),
+        status="confirmed",
+        total_amount=30,
+    )
+    db_session.add_all([selected_order, unselected_order])
+    await db_session.flush()
+    db_session.add(
+        DeliveryOrderItem(
+            delivery_order_id=selected_order.id,
+            product_id=product.id,
+            quantity=10,
+            unit_price=2,
+            amount=20,
+        )
+    )
+    await db_session.commit()
+    await db_session.refresh(selected_order)
+    await db_session.refresh(unselected_order)
+
+    response = await client.post(
+        "/api/statements",
+        json={
+            "customer_id": customer.id,
+            "period_start": "2026-05-01",
+            "period_end": "2026-05-31",
+            "delivery_order_ids": [selected_order.id],
+        },
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert Decimal(str(data["current_amount"])) == Decimal("20.00")
+    assert Decimal(str(data["total_receivable"])) == Decimal("20.00")
+    assert Decimal(str(data["opening_balance"])) == Decimal("0.00")
+    assert data["delivery_count"] == 1
+
+    await db_session.refresh(selected_order)
+    await db_session.refresh(unselected_order)
+    assert selected_order.status == "reconciled"
+    assert unselected_order.status == "confirmed"
+
+    pending_response = await client.get(
+        f"/api/delivery-orders?customer_id={customer.id}&status=confirmed&page_size=100"
+    )
+    assert pending_response.status_code == 200
+    pending_order_nos = [order["order_no"] for order in pending_response.json()["data"]]
+    assert "STMT-ORDER-SELECTED" not in pending_order_nos
+    assert "STMT-ORDER-UNSELECTED" in pending_order_nos
+
+
+@pytest.mark.asyncio
+async def test_statement_export_excel_matches_monthly_statement_layout(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    customer = Customer(name="讯宝电子/谢总", code="XB", contact_person="CC/财务")
+    product = Product(
+        name="大件 33*13.8*1.8mm 枪黑色",
+        product_code="AE0003-01",
+        specification="HYphen",
+        customer=customer,
+        unit="pcs",
+        selling_price=0.82,
+    )
+    db_session.add_all([customer, product])
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    order = DeliveryOrder(
+        order_no="20251203002",
+        customer_id=customer.id,
+        order_date=datetime(2025, 12, 3),
+        status="confirmed",
+        total_amount=2460,
+    )
+    db_session.add(order)
+    await db_session.flush()
+    db_session.add(
+        DeliveryOrderItem(
+            delivery_order_id=order.id,
+            product_id=product.id,
+            quantity=3000,
+            unit_price=0.82,
+            amount=2460,
+            remark="微信口头单",
+        )
+    )
+    await db_session.commit()
+    await db_session.refresh(order)
+
+    create_response = await client.post(
+        "/api/statements",
+        json={
+            "customer_id": customer.id,
+            "period_start": "2025-12-01",
+            "period_end": "2025-12-31",
+            "delivery_order_ids": [order.id],
+        },
+    )
+    assert create_response.status_code == 201
+    statement_id = create_response.json()["id"]
+
+    export_response = await client.post(f"/api/statements/{statement_id}/export-excel")
+
+    assert export_response.status_code == 200
+    workbook = load_workbook(BytesIO(export_response.content))
+    sheet = workbook.active
+    values = [cell.value for row in sheet.iter_rows() for cell in row]
+    assert sheet["F7"].value == 3000
+    assert isinstance(sheet["F7"].value, int)
+    assert sheet["F7"].number_format == "General"
+    assert sheet["A1"].font.bold is True
+    assert sheet["A6"].font.bold is True
+    assert sheet["G9"].font.bold is True
+    assert sheet["A12"].font.bold is True
+    assert str(sheet.page_setup.paperSize) == sheet.PAPERSIZE_A4
+    assert sheet.page_setup.orientation == "landscape"
+    assert sheet.page_setup.fitToWidth == 1
+    assert sheet.sheet_properties.pageSetUpPr.fitToPage is True
+    assert sheet.print_area == "'对账单'!$A$1:$I$12"
+    assert "东莞市文灿精密五金制品有限公司" in values
+    assert "2025-12月份对账单" in values
+    assert "TO： 讯宝电子/谢总" in values
+    assert any(value and "AE0003-01" in str(value) for value in values)
+    assert any(value and "大件 33*13.8*1.8mm" in str(value) for value in values)
+    assert "总金额" in values
+    assert "期初欠款" not in values

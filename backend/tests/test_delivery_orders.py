@@ -224,12 +224,12 @@ async def test_submit_delivery_order(client: AsyncClient, db_session: AsyncSessi
     assert response.status_code == 201
     order_id = response.json()["id"]
     
-    # 旧提交入口兼容为直接确认
+    # 提交入口现在表示送出，送出后等待最终确认
     response = await client.post(f"/api/delivery-orders/{order_id}/submit")
-    
+
     assert response.status_code == 200
     data = response.json()
-    assert data["status"] == "confirmed"
+    assert data["status"] == "delivered"
 
 
 @pytest.mark.asyncio
@@ -472,3 +472,297 @@ async def test_get_customer_delivery_orders_nonexistent_customer(client: AsyncCl
     data = response.json()
     assert data["total"] == 0
     assert len(data["data"]) == 0
+
+
+@pytest.mark.asyncio
+async def test_delivery_order_rejects_product_from_another_customer(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    customer_a = Customer(name="Delivery Customer A", code="DEL-CUST-A")
+    customer_b = Customer(name="Delivery Customer B", code="DEL-CUST-B")
+    db_session.add_all([customer_a, customer_b])
+    await db_session.commit()
+    await db_session.refresh(customer_a)
+    await db_session.refresh(customer_b)
+
+    product = Product(
+        name="Other customer product",
+        product_code="OTHER-CUSTOMER-PRODUCT",
+        customer_id=customer_b.id,
+        unit="pcs",
+        selling_price=30,
+    )
+    db_session.add(product)
+    await db_session.commit()
+    await db_session.refresh(product)
+
+    response = await client.post(
+        "/api/delivery-orders",
+        json={
+            "customer_id": customer_a.id,
+            "order_date": date.today().isoformat(),
+            "items": [
+                {
+                    "product_id": product.id,
+                    "quantity": 1,
+                    "unit_price": 30,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 400
+    assert "customer" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_delivery_order_status_flow_allows_final_edit_before_confirm(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    customer = Customer(name="Status Customer", code="STATUS-CUST")
+    product = Product(
+        name="Status Product",
+        product_code="STATUS-PROD",
+        customer=customer,
+        unit="pcs",
+        selling_price=50,
+    )
+    db_session.add_all([customer, product])
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    create_response = await client.post(
+        "/api/delivery-orders",
+        json={
+            "customer_id": customer.id,
+            "order_date": date.today().isoformat(),
+            "items": [
+                {
+                    "product_id": product.id,
+                    "quantity": 1,
+                    "unit_price": 50,
+                }
+            ],
+        },
+    )
+    assert create_response.status_code == 201
+    order = create_response.json()
+    assert order["status"] == "draft"
+
+    draft_update = await client.put(
+        f"/api/delivery-orders/{order['id']}",
+        json={
+            "remark": "draft edit",
+            "items": [
+                {
+                    "product_id": product.id,
+                    "quantity": 2,
+                    "unit_price": 50,
+                }
+            ],
+        },
+    )
+    assert draft_update.status_code == 200
+    assert draft_update.json()["total_amount"] == 100
+
+    send_response = await client.post(f"/api/delivery-orders/{order['id']}/submit")
+    assert send_response.status_code == 200
+    assert send_response.json()["status"] == "delivered"
+
+    final_update = await client.put(
+        f"/api/delivery-orders/{order['id']}",
+        json={
+            "remark": "final checked",
+            "items": [
+                {
+                    "product_id": product.id,
+                    "quantity": 3,
+                    "unit_price": 50,
+                }
+            ],
+        },
+    )
+    assert final_update.status_code == 200
+    assert final_update.json()["total_amount"] == 150
+
+    confirm_response = await client.post(f"/api/delivery-orders/{order['id']}/confirm")
+    assert confirm_response.status_code == 200
+    assert confirm_response.json()["status"] == "confirmed"
+
+    locked_update = await client.put(
+        f"/api/delivery-orders/{order['id']}",
+        json={"remark": "should not change"},
+    )
+    assert locked_update.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_delivery_order_detail_returns_product_snapshot_fields(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    customer = Customer(name="Detail Customer", code="DETAIL-CUST")
+    product = Product(
+        name="Detail Product",
+        product_code="DETAIL-PROD",
+        specification="M8",
+        customer=customer,
+        unit="pcs",
+        selling_price=12.5,
+    )
+    db_session.add_all([customer, product])
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    create_response = await client.post(
+        "/api/delivery-orders",
+        json={
+            "customer_id": customer.id,
+            "order_date": date.today().isoformat(),
+            "items": [
+                {
+                    "product_id": product.id,
+                    "quantity": 2,
+                    "unit_price": 12.5,
+                }
+            ],
+        },
+    )
+    assert create_response.status_code == 201
+    order = create_response.json()
+
+    detail_response = await client.get(f"/api/delivery-orders/{order['id']}")
+
+    assert detail_response.status_code == 200
+    item = detail_response.json()["items"][0]
+    assert item["product"]["product_code"] == "DETAIL-PROD"
+    assert item["product"]["name"] == "Detail Product"
+    assert item["product"]["specification"] == "M8"
+    assert item["product"]["unit"] == "pcs"
+
+
+@pytest.mark.asyncio
+async def test_export_delivered_delivery_order_excel_contains_detail_rows(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    customer = Customer(
+        name="Export Customer",
+        code="EXPORT-CUST",
+        contact_person="Lee",
+        phone="13800138000",
+        address="Factory Road",
+    )
+    product = Product(
+        name="Export Product",
+        product_code="EXPORT-PROD",
+        specification="M10",
+        customer=customer,
+        unit="pcs",
+        selling_price=8,
+    )
+    db_session.add_all([customer, product])
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    create_response = await client.post(
+        "/api/delivery-orders",
+        json={
+            "customer_id": customer.id,
+            "order_date": date.today().isoformat(),
+            "items": [
+                {
+                    "product_id": product.id,
+                    "quantity": 3,
+                    "unit_price": 8,
+                    "remark": "box",
+                }
+            ],
+        },
+    )
+    assert create_response.status_code == 201
+    order = create_response.json()
+
+    send_response = await client.post(f"/api/delivery-orders/{order['id']}/submit")
+    assert send_response.status_code == 200
+
+    export_response = await client.post(f"/api/delivery-orders/{order['id']}/export-excel")
+
+    assert export_response.status_code == 200
+    assert export_response.headers["content-type"].startswith(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    workbook = load_workbook(BytesIO(export_response.content))
+    sheet = workbook.active
+    values = [cell.value for row in sheet.iter_rows() for cell in row]
+    assert "Export Customer" in values
+    assert "EXPORT-PROD" in values
+    assert any(value and "Export Product" in str(value) for value in values)
+    assert any(value and "M10" in str(value) for value in values)
+    assert sheet["E7"].value == 3
+    assert isinstance(sheet["E7"].value, int)
+    assert sheet["E7"].number_format == "General"
+    assert sheet["A1"].font.bold is True
+    assert sheet["A6"].font.bold is True
+    assert sheet["A8"].font.bold is True
+    assert sheet["A9"].font.bold is True
+    assert str(sheet.page_setup.paperSize) == sheet.PAPERSIZE_A4
+    assert sheet.page_setup.orientation == "landscape"
+    assert sheet.page_setup.fitToWidth == 1
+    assert sheet.sheet_properties.pageSetUpPr.fitToPage is True
+    assert sheet.print_area == "'送货单'!$A$1:$K$12"
+
+
+@pytest.mark.asyncio
+async def test_export_reconciled_delivery_order_excel_remains_available(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    customer = Customer(name="Reconciled Export Customer", code="RECON-EXPORT")
+    product = Product(
+        name="Reconciled Export Product",
+        product_code="RECON-PROD",
+        customer=customer,
+        unit="pcs",
+        selling_price=5,
+    )
+    db_session.add_all([customer, product])
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    create_response = await client.post(
+        "/api/delivery-orders",
+        json={
+            "customer_id": customer.id,
+            "order_date": date.today().isoformat(),
+            "items": [
+                {
+                    "product_id": product.id,
+                    "quantity": 2,
+                    "unit_price": 5,
+                }
+            ],
+        },
+    )
+    assert create_response.status_code == 201
+    order_id = create_response.json()["id"]
+
+    order = await db_session.get(DeliveryOrder, order_id)
+    order.status = "reconciled"
+    await db_session.commit()
+
+    export_response = await client.post(f"/api/delivery-orders/{order_id}/export-excel")
+
+    assert export_response.status_code == 200
+    assert export_response.headers["content-type"].startswith(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )

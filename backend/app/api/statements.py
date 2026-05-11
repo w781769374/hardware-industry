@@ -132,14 +132,17 @@ async def preview_statement_before_id(
         )
 
     result = await db.execute(
-        select(DeliveryOrder).where(
+        select(DeliveryOrder)
+        .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
+        .where(
             and_(
                 DeliveryOrder.customer_id == preview_data.customer_id,
-                DeliveryOrder.status != "cancelled",
+                DeliveryOrder.status == "confirmed",
                 DeliveryOrder.order_date >= preview_data.period_start,
                 DeliveryOrder.order_date <= preview_data.period_end
             )
-        ).order_by(DeliveryOrder.order_date)
+        )
+        .order_by(DeliveryOrder.order_date, DeliveryOrder.order_no)
     )
     delivery_orders = result.scalars().all()
 
@@ -232,20 +235,37 @@ async def create_statement(
         )
 
     # 计算期间内送货单金额
-    opening_balance = statement_data.opening_balance or Decimal("0")
+    opening_balance = Decimal("0")
+    delivery_order_ids = statement_data.delivery_order_ids or []
+    if not delivery_order_ids:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="请选择需要对账的送货单"
+        )
 
     # 获取期间内的送货单
     result = await db.execute(
-        select(func.sum(DeliveryOrder.total_amount)).where(
+        select(DeliveryOrder)
+        .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
+        .where(
             and_(
+                DeliveryOrder.id.in_(delivery_order_ids),
                 DeliveryOrder.customer_id == statement_data.customer_id,
-                DeliveryOrder.status != "cancelled",
+                DeliveryOrder.status == "confirmed",
                 DeliveryOrder.order_date >= statement_data.period_start,
                 DeliveryOrder.order_date <= statement_data.period_end
             )
         )
+        .order_by(DeliveryOrder.order_date, DeliveryOrder.order_no)
     )
-    current_amount = result.scalar() or Decimal("0")
+    delivery_orders = result.scalars().all()
+    if len(delivery_orders) != len(set(delivery_order_ids)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="送货单必须属于该客户、处于已确认状态，并位于对账期间内"
+        )
+
+    current_amount = sum((order.total_amount or Decimal("0")) for order in delivery_orders)
 
     total_receivable = opening_balance + current_amount
 
@@ -270,7 +290,11 @@ async def create_statement(
         remark=statement_data.remark,
         created_by=statement_data.created_by
     )
+    statement.total_amount = current_amount
+    statement.delivery_count = len(delivery_orders)
     db.add(statement)
+    for order in delivery_orders:
+        order.status = "reconciled"
     await db.commit()
     await db.refresh(statement)
 
@@ -305,14 +329,17 @@ async def get_statement(
 
     # 获取期间的送货单明细
     result = await db.execute(
-        select(DeliveryOrder).where(
+        select(DeliveryOrder)
+        .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
+        .where(
             and_(
                 DeliveryOrder.customer_id == statement.customer_id,
-                DeliveryOrder.status != "cancelled",
+                DeliveryOrder.status == "reconciled",
                 DeliveryOrder.order_date >= statement.period_start,
                 DeliveryOrder.order_date <= statement.period_end
             )
-        ).order_by(DeliveryOrder.order_date)
+        )
+        .order_by(DeliveryOrder.order_date, DeliveryOrder.order_no)
     )
     delivery_orders = result.scalars().all()
 
@@ -596,14 +623,17 @@ async def preview_statement(
 
     # 获取期间内的送货单明细
     result = await db.execute(
-        select(DeliveryOrder).where(
+        select(DeliveryOrder)
+        .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
+        .where(
             and_(
                 DeliveryOrder.customer_id == preview_data.customer_id,
-                DeliveryOrder.status != "cancelled",
+                DeliveryOrder.status == "confirmed",
                 DeliveryOrder.order_date >= preview_data.period_start,
                 DeliveryOrder.order_date <= preview_data.period_end
             )
-        ).order_by(DeliveryOrder.order_date)
+        )
+        .order_by(DeliveryOrder.order_date, DeliveryOrder.order_no)
     )
     delivery_orders = result.scalars().all()
 
@@ -660,14 +690,17 @@ async def export_statement_excel(
 
     # 查询关联的送货单
     result = await db.execute(
-        select(DeliveryOrder).where(
+        select(DeliveryOrder)
+        .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
+        .where(
             and_(
                 DeliveryOrder.customer_id == statement.customer_id,
-                DeliveryOrder.status != "cancelled",
+                DeliveryOrder.status == "reconciled",
                 DeliveryOrder.order_date >= statement.period_start,
                 DeliveryOrder.order_date <= statement.period_end
             )
-        ).order_by(DeliveryOrder.order_date)
+        )
+        .order_by(DeliveryOrder.order_date, DeliveryOrder.order_no)
     )
     delivery_orders = result.scalars().all()
 

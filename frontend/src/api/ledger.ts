@@ -40,8 +40,9 @@ export const deleteLedger = (id: number): Promise<void> => {
 }
 
 // 获取客户列表（用于下拉选择）
-export const getCustomersForLedger = (): Promise<Customer[]> => {
-  return apiClient.get('/customers', { params: { size: 1000 } })
+export const getCustomersForLedger = async (): Promise<Customer[]> => {
+  const page = await apiClient.get('/customers', { params: { size: 100 } })
+  return page.items || page.data || []
 }
 
 // 获取客户当前余额
