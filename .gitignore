@@ -44,3 +44,6 @@ build/
 node_modules/
 frontend/node_modules/
 frontend/.npm-cache/
+
+# Local business documents
+/副本讯宝送货单2026.xlsx
