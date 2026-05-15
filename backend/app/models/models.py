@@ -285,6 +285,7 @@ class DeliveryOrder(BaseModel):
 
     # 状态: draft(草稿), confirmed(已确认), cancelled(已取消)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default='draft', comment='状态')
+    statement_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('statements.id'), nullable=True, comment='对账单ID')
 
     # 金额
     total_amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0, comment='总金额')
@@ -297,6 +298,7 @@ class DeliveryOrder(BaseModel):
 
     # 关系
     customer: Mapped['Customer'] = relationship('Customer', back_populates='delivery_orders')
+    statement: Mapped[Optional['Statement']] = relationship('Statement', back_populates='delivery_orders')
     items: Mapped[List['DeliveryOrderItem']] = relationship(
         'DeliveryOrderItem', back_populates='delivery_order',
         cascade='all, delete-orphan'
@@ -307,6 +309,7 @@ class DeliveryOrder(BaseModel):
         Index('idx_delivery_order_no', 'order_no'),
         Index('idx_delivery_customer', 'customer_id'),
         Index('idx_delivery_status', 'status'),
+        Index('idx_delivery_statement', 'statement_id'),
         Index('idx_delivery_date', 'order_date'),
     )
 
@@ -466,6 +469,7 @@ class Statement(BaseModel):
 
     # 关系
     customer: Mapped['Customer'] = relationship('Customer', back_populates='statements')
+    delivery_orders: Mapped[List['DeliveryOrder']] = relationship('DeliveryOrder', back_populates='statement')
 
     # 索引
     __table_args__ = (

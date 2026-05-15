@@ -293,8 +293,10 @@ async def create_statement(
     statement.total_amount = current_amount
     statement.delivery_count = len(delivery_orders)
     db.add(statement)
+    await db.flush()
     for order in delivery_orders:
         order.status = "reconciled"
+        order.statement_id = statement.id
     await db.commit()
     await db.refresh(statement)
 
@@ -333,10 +335,8 @@ async def get_statement(
         .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
         .where(
             and_(
-                DeliveryOrder.customer_id == statement.customer_id,
+                DeliveryOrder.statement_id == statement.id,
                 DeliveryOrder.status == "reconciled",
-                DeliveryOrder.order_date >= statement.period_start,
-                DeliveryOrder.order_date <= statement.period_end
             )
         )
         .order_by(DeliveryOrder.order_date, DeliveryOrder.order_no)
@@ -448,6 +448,14 @@ async def delete_statement(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"不能删除，当前状态: {statement.status}"
         )
+
+    result = await db.execute(
+        select(DeliveryOrder).where(DeliveryOrder.statement_id == statement.id)
+    )
+    delivery_orders = result.scalars().all()
+    for order in delivery_orders:
+        order.status = "confirmed"
+        order.statement_id = None
 
     await db.delete(statement)
     await db.commit()
@@ -694,10 +702,8 @@ async def export_statement_excel(
         .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
         .where(
             and_(
-                DeliveryOrder.customer_id == statement.customer_id,
+                DeliveryOrder.statement_id == statement.id,
                 DeliveryOrder.status == "reconciled",
-                DeliveryOrder.order_date >= statement.period_start,
-                DeliveryOrder.order_date <= statement.period_end
             )
         )
         .order_by(DeliveryOrder.order_date, DeliveryOrder.order_no)

@@ -488,19 +488,14 @@ async def confirm_delivery_order(
         )
 
         if not inventory:
-            # 如果没有库存记录，创建一个初始为0的库存
             product = await db.scalar(
                 select(Product).where(Product.id == item.product_id)
             )
-            inventory = Inventory(
-                product_id=item.product_id,
-                quantity=item.quantity,
-                location=None,
-                min_quantity=None,
-                max_quantity=None
+            product_name = product.name if product else f"产品ID {item.product_id}"
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"产品 '{product_name}' 没有库存记录，无法确认出库"
             )
-            db.add(inventory)
-            await db.flush()
 
         # 检查库存是否足够
         if inventory.quantity < item.quantity:
@@ -533,8 +528,12 @@ async def cancel_delivery_order(
     """
     取消送货单（任何状态 -> cancelled）
     """
+    from app.models.models import Inventory
+
     order = await db.scalar(
-        select(DeliveryOrder).where(DeliveryOrder.id == order_id)
+        select(DeliveryOrder)
+        .options(selectinload(DeliveryOrder.items))
+        .where(DeliveryOrder.id == order_id)
     )
 
     if not order:
@@ -548,6 +547,32 @@ async def cancel_delivery_order(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="送货单已处于取消状态"
         )
+
+    if order.status == "reconciled" or order.statement_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="已生成对账单的送货单不能取消"
+        )
+
+    if order.status == "confirmed":
+        for item in order.items:
+            inventory = await db.scalar(
+                select(Inventory).where(Inventory.product_id == item.product_id)
+            )
+            if inventory:
+                inventory.quantity += item.quantity
+                inventory.last_updated = datetime.now()
+            else:
+                db.add(
+                    Inventory(
+                        product_id=item.product_id,
+                        quantity=item.quantity,
+                        location=None,
+                        min_quantity=None,
+                        max_quantity=None,
+                        last_updated=datetime.now(),
+                    )
+                )
 
     order.status = "cancelled"
     await db.commit()

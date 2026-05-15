@@ -7,7 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, date
 
-from app.models.models import Customer, Product, DeliveryOrder, DeliveryOrderItem
+from app.models.models import Customer, Product, DeliveryOrder, DeliveryOrderItem, Inventory
 from app.schemas.delivery_order import DeliveryOrderCreate, DeliveryOrderItemCreate
 
 
@@ -244,6 +244,9 @@ async def test_confirm_delivery_order(client: AsyncClient, db_session: AsyncSess
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
+
+    db_session.add(Inventory(product_id=product.id, quantity=10))
+    await db_session.commit()
     
     # 创建送货单
     order_data = {
@@ -284,6 +287,9 @@ async def test_confirm_draft_delivery_order_without_submit(client: AsyncClient, 
     await db_session.refresh(customer)
     await db_session.refresh(product)
 
+    db_session.add(Inventory(product_id=product.id, quantity=10))
+    await db_session.commit()
+
     order_data = {
         "customer_id": customer.id,
         "order_date": date.today().isoformat(),
@@ -308,6 +314,102 @@ async def test_confirm_draft_delivery_order_without_submit(client: AsyncClient, 
     data = response.json()
     assert data["status"] == "confirmed"
     assert data["delivery_date"] is not None
+
+
+@pytest.mark.asyncio
+async def test_confirm_delivery_order_rejects_missing_inventory(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    customer = Customer(name="No Inventory Customer", code="NO-INV-CUST")
+    product = Product(
+        name="No Inventory Product",
+        product_code="NO-INV-PROD",
+        customer=customer,
+        unit="pcs",
+        selling_price=10,
+    )
+    db_session.add_all([customer, product])
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    create_response = await client.post(
+        "/api/delivery-orders",
+        json={
+            "customer_id": customer.id,
+            "order_date": date.today().isoformat(),
+            "items": [
+                {
+                    "product_id": product.id,
+                    "quantity": 1,
+                    "unit_price": 10,
+                }
+            ],
+        },
+    )
+    assert create_response.status_code == 201
+
+    confirm_response = await client.post(
+        f"/api/delivery-orders/{create_response.json()['id']}/confirm"
+    )
+
+    assert confirm_response.status_code == 400
+    assert "库存" in confirm_response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_cancel_confirmed_delivery_order_restores_inventory(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    customer = Customer(name="Cancel Restore Customer", code="CANCEL-RESTORE-CUST")
+    product = Product(
+        name="Cancel Restore Product",
+        product_code="CANCEL-RESTORE-PROD",
+        customer=customer,
+        unit="pcs",
+        selling_price=10,
+    )
+    db_session.add_all([customer, product])
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    inventory = Inventory(product_id=product.id, quantity=5)
+    db_session.add(inventory)
+    await db_session.commit()
+
+    create_response = await client.post(
+        "/api/delivery-orders",
+        json={
+            "customer_id": customer.id,
+            "order_date": date.today().isoformat(),
+            "items": [
+                {
+                    "product_id": product.id,
+                    "quantity": 2,
+                    "unit_price": 10,
+                }
+            ],
+        },
+    )
+    assert create_response.status_code == 201
+
+    confirm_response = await client.post(
+        f"/api/delivery-orders/{create_response.json()['id']}/confirm"
+    )
+    assert confirm_response.status_code == 200
+    await db_session.refresh(inventory)
+    assert inventory.quantity == 3
+
+    cancel_response = await client.post(
+        f"/api/delivery-orders/{create_response.json()['id']}/cancel"
+    )
+
+    assert cancel_response.status_code == 200
+    await db_session.refresh(inventory)
+    assert inventory.quantity == 5
 
 
 @pytest.mark.asyncio
@@ -533,6 +635,9 @@ async def test_delivery_order_status_flow_allows_final_edit_before_confirm(
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
+
+    db_session.add(Inventory(product_id=product.id, quantity=10))
+    await db_session.commit()
 
     create_response = await client.post(
         "/api/delivery-orders",

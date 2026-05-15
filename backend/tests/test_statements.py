@@ -504,6 +504,155 @@ async def test_create_statement_uses_selected_confirmed_orders_and_marks_them_re
 
 
 @pytest.mark.asyncio
+async def test_statement_detail_only_includes_orders_selected_for_that_statement(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    customer = Customer(name="Statement Detail Customer", code="STMT-DETAIL-CUST")
+    product = Product(
+        name="Statement Detail Product",
+        product_code="STMT-DETAIL-PROD",
+        customer=customer,
+        unit="pcs",
+        selling_price=10,
+    )
+    db_session.add_all([customer, product])
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    first_order = DeliveryOrder(
+        order_no="STMT-DETAIL-ORDER-1",
+        customer_id=customer.id,
+        order_date=datetime(2026, 5, 1),
+        status="confirmed",
+        total_amount=10,
+    )
+    second_order = DeliveryOrder(
+        order_no="STMT-DETAIL-ORDER-2",
+        customer_id=customer.id,
+        order_date=datetime(2026, 5, 2),
+        status="confirmed",
+        total_amount=20,
+    )
+    db_session.add_all([first_order, second_order])
+    await db_session.flush()
+    db_session.add_all(
+        [
+            DeliveryOrderItem(
+                delivery_order_id=first_order.id,
+                product_id=product.id,
+                quantity=1,
+                unit_price=10,
+                amount=10,
+            ),
+            DeliveryOrderItem(
+                delivery_order_id=second_order.id,
+                product_id=product.id,
+                quantity=2,
+                unit_price=10,
+                amount=20,
+            ),
+        ]
+    )
+    await db_session.commit()
+    await db_session.refresh(first_order)
+    await db_session.refresh(second_order)
+
+    first_statement_response = await client.post(
+        "/api/statements",
+        json={
+            "customer_id": customer.id,
+            "period_start": "2026-05-01",
+            "period_end": "2026-05-31",
+            "delivery_order_ids": [first_order.id],
+        },
+    )
+    assert first_statement_response.status_code == 201
+
+    second_statement_response = await client.post(
+        "/api/statements",
+        json={
+            "customer_id": customer.id,
+            "period_start": "2026-05-01",
+            "period_end": "2026-05-31",
+            "delivery_order_ids": [second_order.id],
+        },
+    )
+    assert second_statement_response.status_code == 201
+
+    detail_response = await client.get(
+        f"/api/statements/{first_statement_response.json()['id']}"
+    )
+
+    assert detail_response.status_code == 200
+    item_order_nos = [item["delivery_no"] for item in detail_response.json()["items"]]
+    assert item_order_nos == ["STMT-DETAIL-ORDER-1"]
+
+
+@pytest.mark.asyncio
+async def test_delete_draft_statement_releases_selected_delivery_orders(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    customer = Customer(name="Statement Delete Customer", code="STMT-DELETE-CUST")
+    product = Product(
+        name="Statement Delete Product",
+        product_code="STMT-DELETE-PROD",
+        customer=customer,
+        unit="pcs",
+        selling_price=10,
+    )
+    db_session.add_all([customer, product])
+    await db_session.commit()
+    await db_session.refresh(customer)
+    await db_session.refresh(product)
+
+    order = DeliveryOrder(
+        order_no="STMT-DELETE-ORDER",
+        customer_id=customer.id,
+        order_date=datetime(2026, 5, 1),
+        status="confirmed",
+        total_amount=10,
+    )
+    db_session.add(order)
+    await db_session.flush()
+    db_session.add(
+        DeliveryOrderItem(
+            delivery_order_id=order.id,
+            product_id=product.id,
+            quantity=1,
+            unit_price=10,
+            amount=10,
+        )
+    )
+    await db_session.commit()
+    await db_session.refresh(order)
+
+    create_response = await client.post(
+        "/api/statements",
+        json={
+            "customer_id": customer.id,
+            "period_start": "2026-05-01",
+            "period_end": "2026-05-31",
+            "delivery_order_ids": [order.id],
+        },
+    )
+    assert create_response.status_code == 201
+    await db_session.refresh(order)
+    assert order.status == "reconciled"
+
+    delete_response = await client.delete(
+        f"/api/statements/{create_response.json()['id']}"
+    )
+
+    assert delete_response.status_code == 204
+    await db_session.refresh(order)
+    assert order.status == "confirmed"
+    assert order.statement_id is None
+
+
+@pytest.mark.asyncio
 async def test_statement_export_excel_matches_monthly_statement_layout(
     client: AsyncClient,
     db_session: AsyncSession,
