@@ -2,19 +2,25 @@
 """
 产品 Schema 模块
 """
+
 from datetime import datetime
-from typing import Optional, List
 from decimal import Decimal
+from typing import List, Optional
+
 from pydantic import Field
 
 from .base import (
-    BaseSchema, BaseCreateSchema, BaseUpdateSchema,
-    BaseResponseSchema, PaginatedResponse
+    BaseCreateSchema,
+    BaseResponseSchema,
+    BaseSchema,
+    BaseUpdateSchema,
+    PaginatedResponse,
 )
 
 
 class ProductBase(BaseSchema):
     """产品基础 Schema"""
+
     name: str = Field(..., min_length=1, max_length=200, description="产品名称")
     product_code: Optional[str] = Field(None, max_length=50, description="产品编号")
     code: Optional[str] = Field(None, max_length=50, description="产品编码")
@@ -36,11 +42,13 @@ class ProductBase(BaseSchema):
 
 class ProductCreate(ProductBase, BaseCreateSchema):
     """创建产品 Schema"""
+
     pass
 
 
 class ProductUpdate(BaseUpdateSchema):
     """更新产品 Schema"""
+
     name: Optional[str] = Field(None, min_length=1, max_length=200)
     product_code: Optional[str] = Field(None, max_length=50)
     code: Optional[str] = Field(None, max_length=50)
@@ -62,6 +70,7 @@ class ProductUpdate(BaseUpdateSchema):
 
 class ProductInDB(ProductBase):
     """数据库中的产品 Schema"""
+
     id: int
     created_at: datetime
     updated_at: datetime
@@ -72,11 +81,13 @@ class ProductInDB(ProductBase):
 
 class ProductResponse(ProductInDB, BaseResponseSchema):
     """产品响应 Schema"""
+
     pass
 
 
 class ProductSummary(BaseSchema):
     """产品摘要信息"""
+
     id: int
     name: str
     product_code: Optional[str] = None
@@ -88,11 +99,13 @@ class ProductSummary(BaseSchema):
 
 class ProductListResponse(PaginatedResponse):
     """产品列表响应"""
+
     data: List[ProductResponse]
 
 
 class ProductSearchParams(BaseSchema):
     """产品搜索参数"""
+
     keyword: Optional[str] = None
     category: Optional[str] = None
     brand: Optional[str] = None
@@ -101,6 +114,7 @@ class ProductSearchParams(BaseSchema):
 
 class ProductInventoryInfo(ProductResponse):
     """产品库存信息"""
+
     current_stock: Decimal = Field(default=0, description="当前库存")
     min_stock: Optional[Decimal] = Field(None, description="最低库存")
     max_stock: Optional[Decimal] = Field(None, description="最高库存")

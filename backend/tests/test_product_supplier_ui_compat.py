@@ -112,7 +112,9 @@ async def test_products_can_be_filtered_by_customer(
     assert create_a.status_code == 201
     assert create_b.status_code == 201
 
-    response = await client.get(f"/api/products?customer_id={customer_a.id}&page_size=100")
+    response = await client.get(
+        f"/api/products?customer_id={customer_a.id}&page_size=100"
+    )
 
     assert response.status_code == 200
     data = response.json()

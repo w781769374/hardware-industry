@@ -4,12 +4,14 @@ API 依赖注入模块
 
 提供路由处理函数依赖的可注入对象
 """
+
 from typing import AsyncGenerator, Optional
+
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import AsyncSessionLocal
-from sqlalchemy.ext.asyncio import AsyncSession
 
 # 安全方案
 security = HTTPBearer(auto_error=False)
@@ -34,7 +36,7 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 
 async def get_current_user(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
 ) -> dict:
     """
     获取当前用户依赖
@@ -53,11 +55,7 @@ async def get_current_user(
     """
     # TODO: 实现 JWT 认证
     # 暂时返回模拟用户
-    return {
-        "id": 1,
-        "username": "admin",
-        "is_active": True
-    }
+    return {"id": 1, "username": "admin", "is_active": True}
 
     # 实际 JWT 实现示例:
     # if not credentials:
@@ -77,9 +75,7 @@ async def get_current_user(
     #     raise HTTPException(status_code=401, detail="无效令牌")
 
 
-def get_current_active_user(
-    current_user: dict = Depends(get_current_user)
-) -> dict:
+def get_current_active_user(current_user: dict = Depends(get_current_user)) -> dict:
     """
     获取当前活跃用户依赖
 
@@ -96,8 +92,7 @@ def get_current_active_user(
     """
     if not current_user.get("is_active", True):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="用户未激活"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="用户未激活"
         )
     return current_user
 
@@ -108,13 +103,14 @@ class CommonQueryParams:
 
     可用于分页列表查询
     """
+
     def __init__(
         self,
         page: int = 1,
         page_size: int = 20,
         keyword: Optional[str] = None,
         sort_by: Optional[str] = None,
-        sort_order: str = "desc"
+        sort_order: str = "desc",
     ):
         self.page = page
         self.page_size = min(page_size, 100)  # 限制最大页大小
@@ -128,7 +124,7 @@ def get_common_query_params(
     page_size: int = 20,
     keyword: Optional[str] = None,
     sort_by: Optional[str] = None,
-    sort_order: str = "desc"
+    sort_order: str = "desc",
 ) -> CommonQueryParams:
     """
     获取通用查询参数依赖
@@ -148,5 +144,5 @@ def get_common_query_params(
         page_size=page_size,
         keyword=keyword,
         sort_by=sort_by,
-        sort_order=sort_order
+        sort_order=sort_order,
     )

@@ -5,6 +5,7 @@
 
 from functools import lru_cache
 from typing import Literal, Optional
+
 from pydantic import Field, PostgresDsn, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -88,12 +89,8 @@ class Settings(BaseSettings):
         description="允许的 CORS 来源",
     )
     cors_allow_credentials: bool = Field(default=True, description="允许携带凭证")
-    cors_allow_methods: list[str] = Field(
-        default=["*"], description="允许的 HTTP 方法"
-    )
-    cors_allow_headers: list[str] = Field(
-        default=["*"], description="允许的 HTTP 头"
-    )
+    cors_allow_methods: list[str] = Field(default=["*"], description="允许的 HTTP 方法")
+    cors_allow_headers: list[str] = Field(default=["*"], description="允许的 HTTP 头")
 
     # 日志配置
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(

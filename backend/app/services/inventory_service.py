@@ -3,14 +3,16 @@
 库存服务模块
 处理库存相关的业务逻辑
 """
-from typing import Optional, List, Dict, Any
+
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, or_, func, text
-from sqlalchemy.exc import IntegrityError
+from typing import Any, Dict, List, Optional
 
-from app.models.models import Inventory, Product, DeliveryOrderItem
+from sqlalchemy import and_, func, or_, select, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.models import DeliveryOrderItem, Inventory, Product
 from app.schemas.inventory import InventoryCreate, InventoryUpdate
 
 
@@ -51,7 +53,7 @@ class InventoryService:
         inventory = Inventory(**inventory_data.model_dump())
         inventory.last_updated = datetime.now()
         self.db.add(inventory)
-        
+
         try:
             await self.db.commit()
             await self.db.refresh(inventory)
@@ -60,7 +62,9 @@ class InventoryService:
             await self.db.rollback()
             raise ValueError(f"创建库存记录失败: {str(e)}")
 
-    async def update_inventory(self, inventory_id: int, inventory_data: InventoryUpdate) -> Inventory:
+    async def update_inventory(
+        self, inventory_id: int, inventory_data: InventoryUpdate
+    ) -> Inventory:
         """更新库存记录"""
         inventory = await self.get_inventory_by_id(inventory_id)
         if not inventory:
@@ -83,10 +87,7 @@ class InventoryService:
             raise ValueError(f"更新库存记录失败: {str(e)}")
 
     async def adjust_inventory_quantity(
-        self, 
-        product_id: int, 
-        quantity_change: float, 
-        reason: str = "库存调整"
+        self, product_id: int, quantity_change: float, reason: str = "库存调整"
     ) -> Inventory:
         """调整库存数量"""
         inventory = await self.get_inventory_by_product_id(product_id)
@@ -94,9 +95,11 @@ class InventoryService:
             raise ValueError(f"产品ID {product_id} 没有库存记录")
 
         new_quantity = inventory.quantity + Decimal(str(quantity_change))
-        
+
         if new_quantity < 0:
-            raise ValueError(f"调整后的库存数量不能为负数，当前库存 {inventory.quantity}，调整数量 {quantity_change}")
+            raise ValueError(
+                f"调整后的库存数量不能为负数，当前库存 {inventory.quantity}，调整数量 {quantity_change}"
+            )
 
         inventory.quantity = new_quantity
         inventory.last_updated = datetime.now()
@@ -117,7 +120,7 @@ class InventoryService:
         low_stock_only: Optional[bool] = None,
         overstock_only: Optional[bool] = None,
         keyword: Optional[str] = None,
-        order_by: str = "last_updated desc"
+        order_by: str = "last_updated desc",
     ) -> Dict[str, Any]:
         """获取库存列表"""
         # 构建查询条件
@@ -127,13 +130,13 @@ class InventoryService:
 
         # 构建查询（关联产品表）
         query = select(Inventory).join(Product)
-        
+
         if keyword:
             conditions.append(
                 or_(
                     Product.name.ilike(f"%{keyword}%"),
                     Product.category.ilike(f"%{keyword}%"),
-                    Product.specification.ilike(f"%{keyword}%")
+                    Product.specification.ilike(f"%{keyword}%"),
                 )
             )
 
@@ -160,12 +163,12 @@ class InventoryService:
             else:
                 field = order_by.replace(" asc", "").replace(" ASC", "")
                 reverse = False
-            
+
             all_inventory.sort(key=lambda x: getattr(x, field), reverse=reverse)
 
         # 分页
         offset = (page - 1) * page_size
-        inventory_list = all_inventory[offset:offset + page_size]
+        inventory_list = all_inventory[offset : offset + page_size]
 
         pages = (total + page_size - 1) // page_size
 
@@ -174,39 +177,38 @@ class InventoryService:
             "total": total,
             "page": page,
             "page_size": page_size,
-            "pages": pages
+            "pages": pages,
         }
 
-    async def get_low_stock_inventory(self, page: int = 1, page_size: int = 20) -> Dict[str, Any]:
+    async def get_low_stock_inventory(
+        self, page: int = 1, page_size: int = 20
+    ) -> Dict[str, Any]:
         """获取低库存预警列表"""
         return await self.list_inventory(
-            page=page,
-            page_size=page_size,
-            low_stock_only=True,
-            order_by="quantity asc"
+            page=page, page_size=page_size, low_stock_only=True, order_by="quantity asc"
         )
 
-    async def get_overstock_inventory(self, page: int = 1, page_size: int = 20) -> Dict[str, Any]:
+    async def get_overstock_inventory(
+        self, page: int = 1, page_size: int = 20
+    ) -> Dict[str, Any]:
         """获取超库存预警列表"""
         return await self.list_inventory(
             page=page,
             page_size=page_size,
             overstock_only=True,
-            order_by="quantity desc"
+            order_by="quantity desc",
         )
 
     async def get_product_inventory_summary(self, product_id: int) -> Dict[str, Any]:
         """获取产品库存汇总信息"""
         # 验证产品是否存在
-        product = await self.db.scalar(
-            select(Product).where(Product.id == product_id)
-        )
+        product = await self.db.scalar(select(Product).where(Product.id == product_id))
         if not product:
             raise ValueError(f"产品ID {product_id} 不存在")
 
         # 获取库存信息
         inventory = await self.get_inventory_by_product_id(product_id)
-        
+
         # 获取最近出库记录
         recent_outbound = await self.db.execute(
             select(DeliveryOrderItem)
@@ -225,7 +227,7 @@ class InventoryService:
             "current_stock": float(inventory.quantity) if inventory else 0,
             "is_low_stock": inventory.is_low_stock if inventory else False,
             "is_overstock": inventory.is_overstock if inventory else False,
-            "recent_outbound_records": recent_records
+            "recent_outbound_records": recent_records,
         }
 
     async def get_inventory_statistics(self) -> Dict[str, Any]:
@@ -247,10 +249,12 @@ class InventoryService:
                 low_stock_count += 1
             if inventory.is_overstock:
                 overstock_count += 1
-            
+
             # 计算库存价值（如果有采购价）
             if inventory.product and inventory.product.purchase_price:
-                total_stock_value += float(inventory.quantity * inventory.product.purchase_price)
+                total_stock_value += float(
+                    inventory.quantity * inventory.product.purchase_price
+                )
 
         return {
             "total_products": total_count,
@@ -258,14 +262,20 @@ class InventoryService:
             "overstock_products": overstock_count,
             "normal_stock_products": total_count - low_stock_count - overstock_count,
             "total_stock_value": total_stock_value,
-            "low_stock_percentage": (low_stock_count / total_count * 100) if total_count > 0 else 0,
-            "overstock_percentage": (overstock_count / total_count * 100) if total_count > 0 else 0
+            "low_stock_percentage": (
+                (low_stock_count / total_count * 100) if total_count > 0 else 0
+            ),
+            "overstock_percentage": (
+                (overstock_count / total_count * 100) if total_count > 0 else 0
+            ),
         }
 
-    async def check_product_availability(self, product_id: int, required_quantity: float) -> Dict[str, Any]:
+    async def check_product_availability(
+        self, product_id: int, required_quantity: float
+    ) -> Dict[str, Any]:
         """检查产品可用性"""
         inventory = await self.get_inventory_by_product_id(product_id)
-        
+
         if not inventory:
             return {
                 "product_id": product_id,
@@ -273,7 +283,7 @@ class InventoryService:
                 "current_stock": 0,
                 "required_quantity": required_quantity,
                 "shortage": required_quantity,
-                "message": "该产品没有库存记录"
+                "message": "该产品没有库存记录",
             }
 
         current_stock = float(inventory.quantity)
@@ -286,16 +296,18 @@ class InventoryService:
             "current_stock": current_stock,
             "required_quantity": required_quantity,
             "shortage": shortage,
-            "message": "库存充足" if available else f"库存不足，缺少 {shortage}"
+            "message": "库存充足" if available else f"库存不足，缺少 {shortage}",
         }
 
-    async def bulk_check_availability(self, product_quantities: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    async def bulk_check_availability(
+        self, product_quantities: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
         """批量检查产品可用性"""
         results = []
         for item in product_quantities:
-            product_id = item.get('product_id')
-            quantity = item.get('quantity', 0)
-            
+            product_id = item.get("product_id")
+            quantity = item.get("quantity", 0)
+
             if product_id and quantity > 0:
                 result = await self.check_product_availability(product_id, quantity)
                 results.append(result)
@@ -310,7 +322,8 @@ class InventoryService:
 
         # 检查是否有关联的出库记录
         outbound_count = await self.db.scalar(
-            select(func.count()).select_from(DeliveryOrderItem)
+            select(func.count())
+            .select_from(DeliveryOrderItem)
             .where(DeliveryOrderItem.product_id == inventory.product_id)
         )
 

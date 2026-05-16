@@ -17,6 +17,9 @@ ENV/
 # IDE
 .vscode/
 .idea/
+.claude/
+.codex/
+.gstack/
 *.swp
 *.swo
 *~

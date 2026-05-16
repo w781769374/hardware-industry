@@ -3,10 +3,12 @@
 客户服务模块
 处理客户相关的业务逻辑
 """
-from typing import Optional, List, Dict, Any
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, or_, func, text
+
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.models import Customer, DeliveryOrder, Statement
 from app.schemas.customer import CustomerCreate, CustomerUpdate
@@ -27,9 +29,7 @@ class CustomerService:
 
     async def get_customer_by_code(self, code: str) -> Optional[Customer]:
         """根据编码获取客户"""
-        result = await self.db.execute(
-            select(Customer).where(Customer.code == code)
-        )
+        result = await self.db.execute(select(Customer).where(Customer.code == code))
         return result.scalar_one_or_none()
 
     async def create_customer(self, customer_data: CustomerCreate) -> Customer:
@@ -42,7 +42,7 @@ class CustomerService:
 
         customer = Customer(**customer_data.model_dump())
         self.db.add(customer)
-        
+
         try:
             await self.db.commit()
             await self.db.refresh(customer)
@@ -51,7 +51,9 @@ class CustomerService:
             await self.db.rollback()
             raise ValueError(f"创建客户失败: {str(e)}")
 
-    async def update_customer(self, customer_id: int, customer_data: CustomerUpdate) -> Customer:
+    async def update_customer(
+        self, customer_id: int, customer_data: CustomerUpdate
+    ) -> Customer:
         """更新客户"""
         customer = await self.get_customer_by_id(customer_id)
         if not customer:
@@ -84,7 +86,8 @@ class CustomerService:
 
         # 检查是否有关联的送货单
         delivery_count = await self.db.scalar(
-            select(func.count()).select_from(DeliveryOrder)
+            select(func.count())
+            .select_from(DeliveryOrder)
             .where(DeliveryOrder.customer_id == customer_id)
         )
 
@@ -93,7 +96,8 @@ class CustomerService:
 
         # 检查是否有关联的对账单
         statement_count = await self.db.scalar(
-            select(func.count()).select_from(Statement)
+            select(func.count())
+            .select_from(Statement)
             .where(Statement.customer_id == customer_id)
         )
 
@@ -110,7 +114,7 @@ class CustomerService:
         page_size: int = 20,
         keyword: Optional[str] = None,
         is_active: Optional[bool] = None,
-        order_by: str = "created_at desc"
+        order_by: str = "created_at desc",
     ) -> Dict[str, Any]:
         """获取客户列表"""
         # 构建查询条件
@@ -120,7 +124,7 @@ class CustomerService:
                 Customer.name.ilike(f"%{keyword}%"),
                 Customer.code.ilike(f"%{keyword}%"),
                 Customer.contact_person.ilike(f"%{keyword}%"),
-                Customer.phone.ilike(f"%{keyword}%")
+                Customer.phone.ilike(f"%{keyword}%"),
             )
             conditions.append(keyword_filter)
 
@@ -161,13 +165,11 @@ class CustomerService:
             "total": total,
             "page": page,
             "page_size": page_size,
-            "pages": pages
+            "pages": pages,
         }
 
     async def search_customers_simple(
-        self,
-        keyword: Optional[str] = None,
-        limit: int = 20
+        self, keyword: Optional[str] = None, limit: int = 20
     ) -> List[Customer]:
         """简单搜索客户（用于下拉选择）"""
         query = select(Customer).where(Customer.is_active == True)
@@ -176,7 +178,7 @@ class CustomerService:
             query = query.where(
                 or_(
                     Customer.name.ilike(f"%{keyword}%"),
-                    Customer.code.ilike(f"%{keyword}%")
+                    Customer.code.ilike(f"%{keyword}%"),
                 )
             )
 
@@ -194,9 +196,9 @@ class CustomerService:
         # 送货单统计
         delivery_stats = await self.db.execute(
             select(
-                func.count(DeliveryOrder.id).label('total_orders'),
-                func.sum(DeliveryOrder.total_amount).label('total_amount'),
-                func.max(DeliveryOrder.order_date).label('last_order_date')
+                func.count(DeliveryOrder.id).label("total_orders"),
+                func.sum(DeliveryOrder.total_amount).label("total_amount"),
+                func.max(DeliveryOrder.order_date).label("last_order_date"),
             ).where(DeliveryOrder.customer_id == customer_id)
         )
         delivery_data = delivery_stats.first()
@@ -204,8 +206,8 @@ class CustomerService:
         # 对账单统计
         statement_stats = await self.db.execute(
             select(
-                func.count(Statement.id).label('total_statements'),
-                func.sum(Statement.total_amount).label('total_statement_amount')
+                func.count(Statement.id).label("total_statements"),
+                func.sum(Statement.total_amount).label("total_statement_amount"),
             ).where(Statement.customer_id == customer_id)
         )
         statement_data = statement_stats.first()
@@ -215,9 +217,13 @@ class CustomerService:
             "customer_name": customer.name,
             "total_orders": delivery_data.total_orders or 0,
             "total_order_amount": float(delivery_data.total_amount or 0),
-            "last_order_date": delivery_data.last_order_date.isoformat() if delivery_data.last_order_date else None,
+            "last_order_date": (
+                delivery_data.last_order_date.isoformat()
+                if delivery_data.last_order_date
+                else None
+            ),
             "total_statements": statement_data.total_statements or 0,
-            "total_statement_amount": float(statement_data.total_statement_amount or 0)
+            "total_statement_amount": float(statement_data.total_statement_amount or 0),
         }
 
     async def get_customer_ledger_summary(self, customer_id: int) -> Dict[str, Any]:
@@ -230,12 +236,12 @@ class CustomerService:
         # 这里需要根据实际业务逻辑调整
         ledger_result = await self.db.execute(
             select(
-                func.sum(Statement.total_amount).label('total_receivable'),
-                func.count(Statement.id).label('statement_count')
+                func.sum(Statement.total_amount).label("total_receivable"),
+                func.count(Statement.id).label("statement_count"),
             ).where(
                 and_(
                     Statement.customer_id == customer_id,
-                    Statement.status == 'confirmed'
+                    Statement.status == "confirmed",
                 )
             )
         )
@@ -245,7 +251,7 @@ class CustomerService:
             "customer_id": customer_id,
             "customer_name": customer.name,
             "total_receivable": float(ledger_data.total_receivable or 0),
-            "statement_count": ledger_data.statement_count or 0
+            "statement_count": ledger_data.statement_count or 0,
         }
 
     async def bulk_update_status(self, customer_ids: List[int], is_active: bool) -> int:

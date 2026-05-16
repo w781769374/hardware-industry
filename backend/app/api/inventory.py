@@ -2,6 +2,7 @@
 """
 Inventory management API routes.
 """
+
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
@@ -26,8 +27,14 @@ def serialize_product(product: Optional[Product]) -> Optional[Dict[str, Any]]:
         "category": product.category,
         "specification": product.specification,
         "unit": product.unit,
-        "selling_price": float(product.selling_price) if product.selling_price is not None else None,
-        "purchase_price": float(product.purchase_price) if product.purchase_price is not None else None,
+        "selling_price": (
+            float(product.selling_price) if product.selling_price is not None else None
+        ),
+        "purchase_price": (
+            float(product.purchase_price)
+            if product.purchase_price is not None
+            else None
+        ),
         "is_active": product.is_active,
     }
 
@@ -41,11 +48,21 @@ def serialize_inventory(inventory: Inventory) -> Dict[str, Any]:
         "product": serialize_product(product),
         "quantity": float(inventory.quantity or 0),
         "min_quantity": float(inventory.min_quantity or 0),
-        "max_quantity": float(inventory.max_quantity) if inventory.max_quantity is not None else None,
+        "max_quantity": (
+            float(inventory.max_quantity)
+            if inventory.max_quantity is not None
+            else None
+        ),
         "location": inventory.location,
-        "last_updated": inventory.last_updated.isoformat() if inventory.last_updated else None,
-        "created_at": inventory.created_at.isoformat() if inventory.created_at else None,
-        "updated_at": inventory.updated_at.isoformat() if inventory.updated_at else None,
+        "last_updated": (
+            inventory.last_updated.isoformat() if inventory.last_updated else None
+        ),
+        "created_at": (
+            inventory.created_at.isoformat() if inventory.created_at else None
+        ),
+        "updated_at": (
+            inventory.updated_at.isoformat() if inventory.updated_at else None
+        ),
     }
 
 
@@ -54,7 +71,9 @@ async def list_inventory(
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(20, ge=1, le=100, description="Page size"),
     product_id: Optional[int] = Query(None, description="Product ID"),
-    status_filter: Optional[str] = Query(None, alias="status", description="Stock status"),
+    status_filter: Optional[str] = Query(
+        None, alias="status", description="Stock status"
+    ),
     keyword: Optional[str] = Query(None, description="Search keyword"),
     db: AsyncSession = Depends(get_db),
 ):
@@ -75,12 +94,17 @@ async def list_inventory(
         conditions.append(Inventory.quantity < Inventory.min_quantity)
     elif status_filter == "normal":
         conditions.append(
-            or_(Inventory.min_quantity.is_(None), Inventory.quantity >= Inventory.min_quantity)
+            or_(
+                Inventory.min_quantity.is_(None),
+                Inventory.quantity >= Inventory.min_quantity,
+            )
         )
 
     query = select(Inventory).join(Product, Inventory.product_id == Product.id)
-    count_query = select(func.count()).select_from(Inventory).join(
-        Product, Inventory.product_id == Product.id
+    count_query = (
+        select(func.count())
+        .select_from(Inventory)
+        .join(Product, Inventory.product_id == Product.id)
     )
 
     if conditions:
@@ -120,7 +144,9 @@ async def create_inventory(
             detail=f"Product ID {product_id} does not exist",
         )
 
-    existing = await db.scalar(select(Inventory).where(Inventory.product_id == product_id))
+    existing = await db.scalar(
+        select(Inventory).where(Inventory.product_id == product_id)
+    )
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -147,9 +173,9 @@ async def get_low_stock_items(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Inventory).join(Product, Inventory.product_id == Product.id).where(
-            Inventory.quantity < Inventory.min_quantity
-        )
+        select(Inventory)
+        .join(Product, Inventory.product_id == Product.id)
+        .where(Inventory.quantity < Inventory.min_quantity)
     )
     inventory_items = result.scalars().unique().all()
 
@@ -170,15 +196,15 @@ async def get_inventory_statistics(
     stats = result.one()
 
     low_stock_count = await db.scalar(
-        select(func.count()).select_from(Inventory).where(
-            Inventory.quantity < Inventory.min_quantity
-        )
+        select(func.count())
+        .select_from(Inventory)
+        .where(Inventory.quantity < Inventory.min_quantity)
     )
 
     over_stock_count = await db.scalar(
-        select(func.count()).select_from(Inventory).where(
-            Inventory.quantity > Inventory.max_quantity
-        )
+        select(func.count())
+        .select_from(Inventory)
+        .where(Inventory.quantity > Inventory.max_quantity)
     )
 
     total_products = stats.total_products or 0
@@ -216,7 +242,9 @@ async def get_product_inventory(
     product_id: int,
     db: AsyncSession = Depends(get_db),
 ):
-    inventory = await db.scalar(select(Inventory).where(Inventory.product_id == product_id))
+    inventory = await db.scalar(
+        select(Inventory).where(Inventory.product_id == product_id)
+    )
 
     if not inventory:
         raise HTTPException(

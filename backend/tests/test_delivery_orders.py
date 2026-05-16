@@ -2,12 +2,14 @@
 """
 送货单API测试模块
 """
+
+from datetime import date, datetime
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime, date
 
-from app.models.models import Customer, Product, DeliveryOrder, DeliveryOrderItem
+from app.models.models import Customer, DeliveryOrder, DeliveryOrderItem, Product
 from app.schemas.delivery_order import DeliveryOrderCreate, DeliveryOrderItemCreate
 
 
@@ -15,15 +17,19 @@ from app.schemas.delivery_order import DeliveryOrderCreate, DeliveryOrderItemCre
 async def test_create_delivery_order(client: AsyncClient, db_session: AsyncSession):
     """测试创建送货单"""
     # 先创建测试客户和产品
-    customer = Customer(name="测试客户", code="TEST_CUST", contact_person="张三", phone="13800138000")
-    product = Product(name="测试产品", category="测试分类", unit="件", selling_price=100.00)
-    
+    customer = Customer(
+        name="测试客户", code="TEST_CUST", contact_person="张三", phone="13800138000"
+    )
+    product = Product(
+        name="测试产品", category="测试分类", unit="件", selling_price=100.00
+    )
+
     db_session.add(customer)
     db_session.add(product)
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
-    
+
     # 创建送货单数据
     order_data = {
         "customer_id": customer.id,
@@ -34,13 +40,13 @@ async def test_create_delivery_order(client: AsyncClient, db_session: AsyncSessi
                 "product_id": product.id,
                 "quantity": 10,
                 "unit_price": 100.00,
-                "remark": "测试产品"
+                "remark": "测试产品",
             }
-        ]
+        ],
     }
-    
+
     response = await client.post("/api/delivery-orders", json=order_data)
-    
+
     assert response.status_code == 201
     data = response.json()
     assert data["customer_id"] == customer.id
@@ -54,15 +60,19 @@ async def test_create_delivery_order(client: AsyncClient, db_session: AsyncSessi
 async def test_get_delivery_order_list(client: AsyncClient, db_session: AsyncSession):
     """测试获取送货单列表"""
     # 创建测试数据
-    customer = Customer(name="测试客户2", code="TEST_CUST2", contact_person="李四", phone="13900139000")
-    product = Product(name="测试产品2", category="测试分类", unit="件", selling_price=200.00)
-    
+    customer = Customer(
+        name="测试客户2", code="TEST_CUST2", contact_person="李四", phone="13900139000"
+    )
+    product = Product(
+        name="测试产品2", category="测试分类", unit="件", selling_price=200.00
+    )
+
     db_session.add(customer)
     db_session.add(product)
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
-    
+
     # 创建多个送货单
     for i in range(3):
         order = DeliveryOrder(
@@ -70,15 +80,15 @@ async def test_get_delivery_order_list(client: AsyncClient, db_session: AsyncSes
             customer_id=customer.id,
             order_date=datetime.now(),
             status="pending",
-            total_amount=500.00 * (i + 1)
+            total_amount=500.00 * (i + 1),
         )
         db_session.add(order)
-    
+
     await db_session.commit()
-    
+
     # 测试获取列表
     response = await client.get("/api/delivery-orders")
-    
+
     assert response.status_code == 200
     data = response.json()
     assert "data" in data
@@ -90,29 +100,33 @@ async def test_get_delivery_order_list(client: AsyncClient, db_session: AsyncSes
 async def test_get_delivery_order_by_id(client: AsyncClient, db_session: AsyncSession):
     """测试根据ID获取送货单"""
     # 创建测试数据
-    customer = Customer(name="测试客户3", code="TEST_CUST3", contact_person="王五", phone="13700137000")
-    product = Product(name="测试产品3", category="测试分类", unit="件", selling_price=150.00)
-    
+    customer = Customer(
+        name="测试客户3", code="TEST_CUST3", contact_person="王五", phone="13700137000"
+    )
+    product = Product(
+        name="测试产品3", category="测试分类", unit="件", selling_price=150.00
+    )
+
     db_session.add(customer)
     db_session.add(product)
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
-    
+
     order = DeliveryOrder(
         order_no="TEST_ORDER_DETAIL",
         customer_id=customer.id,
         order_date=datetime.now(),
         status="pending",
-        total_amount=750.00
+        total_amount=750.00,
     )
     db_session.add(order)
     await db_session.commit()
     await db_session.refresh(order)
-    
+
     # 测试获取送货单
     response = await client.get(f"/api/delivery-orders/{order.id}")
-    
+
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == order.id
@@ -124,35 +138,36 @@ async def test_get_delivery_order_by_id(client: AsyncClient, db_session: AsyncSe
 async def test_update_delivery_order(client: AsyncClient, db_session: AsyncSession):
     """测试更新送货单"""
     # 创建测试数据
-    customer = Customer(name="测试客户4", code="TEST_CUST4", contact_person="赵六", phone="13600136000")
-    product = Product(name="测试产品4", category="测试分类", unit="件", selling_price=120.00)
-    
+    customer = Customer(
+        name="测试客户4", code="TEST_CUST4", contact_person="赵六", phone="13600136000"
+    )
+    product = Product(
+        name="测试产品4", category="测试分类", unit="件", selling_price=120.00
+    )
+
     db_session.add(customer)
     db_session.add(product)
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
-    
+
     order = DeliveryOrder(
         order_no="TEST_ORDER_UPDATE",
         customer_id=customer.id,
         order_date=datetime.now(),
         status="pending",
         total_amount=600.00,
-        remark="原始备注"
+        remark="原始备注",
     )
     db_session.add(order)
     await db_session.commit()
     await db_session.refresh(order)
-    
+
     # 更新送货单
-    update_data = {
-        "remark": "更新后的备注",
-        "delivery_date": date.today().isoformat()
-    }
-    
+    update_data = {"remark": "更新后的备注", "delivery_date": date.today().isoformat()}
+
     response = await client.put(f"/api/delivery-orders/{order.id}", json=update_data)
-    
+
     assert response.status_code == 200
     data = response.json()
     assert data["remark"] == update_data["remark"]
@@ -163,31 +178,35 @@ async def test_update_delivery_order(client: AsyncClient, db_session: AsyncSessi
 async def test_delete_delivery_order(client: AsyncClient, db_session: AsyncSession):
     """测试删除送货单"""
     # 创建测试数据
-    customer = Customer(name="测试客户5", code="TEST_CUST5", contact_person="钱七", phone="13500135000")
-    product = Product(name="测试产品5", category="测试分类", unit="件", selling_price=180.00)
-    
+    customer = Customer(
+        name="测试客户5", code="TEST_CUST5", contact_person="钱七", phone="13500135000"
+    )
+    product = Product(
+        name="测试产品5", category="测试分类", unit="件", selling_price=180.00
+    )
+
     db_session.add(customer)
     db_session.add(product)
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
-    
+
     order = DeliveryOrder(
         order_no="TEST_ORDER_DELETE",
         customer_id=customer.id,
         order_date=datetime.now(),
         status="pending",
-        total_amount=900.00
+        total_amount=900.00,
     )
     db_session.add(order)
     await db_session.commit()
     await db_session.refresh(order)
-    
+
     # 删除送货单
     response = await client.delete(f"/api/delivery-orders/{order.id}")
-    
+
     assert response.status_code == 204
-    
+
     # 验证送货单已被删除
     response = await client.get(f"/api/delivery-orders/{order.id}")
     assert response.status_code == 404
@@ -197,15 +216,19 @@ async def test_delete_delivery_order(client: AsyncClient, db_session: AsyncSessi
 async def test_submit_delivery_order(client: AsyncClient, db_session: AsyncSession):
     """测试旧提交入口直接确认送货单"""
     # 创建测试数据
-    customer = Customer(name="测试客户6", code="TEST_CUST6", contact_person="孙八", phone="13400134000")
-    product = Product(name="测试产品6", category="测试分类", unit="件", selling_price=200.00)
-    
+    customer = Customer(
+        name="测试客户6", code="TEST_CUST6", contact_person="孙八", phone="13400134000"
+    )
+    product = Product(
+        name="测试产品6", category="测试分类", unit="件", selling_price=200.00
+    )
+
     db_session.add(customer)
     db_session.add(product)
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
-    
+
     # 创建送货单
     order_data = {
         "customer_id": customer.id,
@@ -215,15 +238,15 @@ async def test_submit_delivery_order(client: AsyncClient, db_session: AsyncSessi
                 "product_id": product.id,
                 "quantity": 5,
                 "unit_price": 200.00,
-                "remark": "测试提交"
+                "remark": "测试提交",
             }
-        ]
+        ],
     }
-    
+
     response = await client.post("/api/delivery-orders", json=order_data)
     assert response.status_code == 201
     order_id = response.json()["id"]
-    
+
     # 提交入口现在表示送出，送出后等待最终确认
     response = await client.post(f"/api/delivery-orders/{order_id}/submit")
 
@@ -236,15 +259,19 @@ async def test_submit_delivery_order(client: AsyncClient, db_session: AsyncSessi
 async def test_confirm_delivery_order(client: AsyncClient, db_session: AsyncSession):
     """测试确认送货单"""
     # 创建测试数据
-    customer = Customer(name="测试客户7", code="TEST_CUST7", contact_person="周九", phone="13300133000")
-    product = Product(name="测试产品7", category="测试分类", unit="件", selling_price=250.00)
-    
+    customer = Customer(
+        name="测试客户7", code="TEST_CUST7", contact_person="周九", phone="13300133000"
+    )
+    product = Product(
+        name="测试产品7", category="测试分类", unit="件", selling_price=250.00
+    )
+
     db_session.add(customer)
     db_session.add(product)
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
-    
+
     # 创建送货单
     order_data = {
         "customer_id": customer.id,
@@ -254,18 +281,18 @@ async def test_confirm_delivery_order(client: AsyncClient, db_session: AsyncSess
                 "product_id": product.id,
                 "quantity": 4,
                 "unit_price": 250.00,
-                "remark": "测试确认"
+                "remark": "测试确认",
             }
-        ]
+        ],
     }
-    
+
     response = await client.post("/api/delivery-orders", json=order_data)
     assert response.status_code == 201
     order_id = response.json()["id"]
-    
+
     # 草稿送货单可直接确认
     response = await client.post(f"/api/delivery-orders/{order_id}/confirm")
-    
+
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "confirmed"
@@ -273,10 +300,19 @@ async def test_confirm_delivery_order(client: AsyncClient, db_session: AsyncSess
 
 
 @pytest.mark.asyncio
-async def test_confirm_draft_delivery_order_without_submit(client: AsyncClient, db_session: AsyncSession):
+async def test_confirm_draft_delivery_order_without_submit(
+    client: AsyncClient, db_session: AsyncSession
+):
     """测试草稿送货单不需要提交审批即可直接确认"""
-    customer = Customer(name="免审批客户", code="TEST_CUST_NO_APPROVAL", contact_person="许一", phone="13100000001")
-    product = Product(name="免审批产品", category="测试分类", unit="件", selling_price=80.00)
+    customer = Customer(
+        name="免审批客户",
+        code="TEST_CUST_NO_APPROVAL",
+        contact_person="许一",
+        phone="13100000001",
+    )
+    product = Product(
+        name="免审批产品", category="测试分类", unit="件", selling_price=80.00
+    )
 
     db_session.add(customer)
     db_session.add(product)
@@ -292,9 +328,9 @@ async def test_confirm_draft_delivery_order_without_submit(client: AsyncClient, 
                 "product_id": product.id,
                 "quantity": 2,
                 "unit_price": 80.00,
-                "remark": "直接确认"
+                "remark": "直接确认",
             }
-        ]
+        ],
     }
 
     response = await client.post("/api/delivery-orders", json=order_data)
@@ -314,15 +350,19 @@ async def test_confirm_draft_delivery_order_without_submit(client: AsyncClient, 
 async def test_cancel_delivery_order(client: AsyncClient, db_session: AsyncSession):
     """测试取消送货单"""
     # 创建测试数据
-    customer = Customer(name="测试客户8", code="TEST_CUST8", contact_person="吴十", phone="13200132000")
-    product = Product(name="测试产品8", category="测试分类", unit="件", selling_price=300.00)
-    
+    customer = Customer(
+        name="测试客户8", code="TEST_CUST8", contact_person="吴十", phone="13200132000"
+    )
+    product = Product(
+        name="测试产品8", category="测试分类", unit="件", selling_price=300.00
+    )
+
     db_session.add(customer)
     db_session.add(product)
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
-    
+
     # 创建送货单
     order_data = {
         "customer_id": customer.id,
@@ -332,36 +372,45 @@ async def test_cancel_delivery_order(client: AsyncClient, db_session: AsyncSessi
                 "product_id": product.id,
                 "quantity": 3,
                 "unit_price": 300.00,
-                "remark": "测试取消"
+                "remark": "测试取消",
             }
-        ]
+        ],
     }
-    
+
     response = await client.post("/api/delivery-orders", json=order_data)
     assert response.status_code == 201
     order_id = response.json()["id"]
-    
+
     # 取消送货单
     response = await client.post(f"/api/delivery-orders/{order_id}/cancel")
-    
+
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "cancelled"
 
 
 @pytest.mark.asyncio
-async def test_get_customer_delivery_orders(client: AsyncClient, db_session: AsyncSession):
+async def test_get_customer_delivery_orders(
+    client: AsyncClient, db_session: AsyncSession
+):
     """测试获取客户的送货单列表"""
     # 创建测试数据
-    customer = Customer(name="测试客户9", code="TEST_CUST9", contact_person="郑十一", phone="13100131000")
-    product = Product(name="测试产品9", category="测试分类", unit="件", selling_price=220.00)
-    
+    customer = Customer(
+        name="测试客户9",
+        code="TEST_CUST9",
+        contact_person="郑十一",
+        phone="13100131000",
+    )
+    product = Product(
+        name="测试产品9", category="测试分类", unit="件", selling_price=220.00
+    )
+
     db_session.add(customer)
     db_session.add(product)
     await db_session.commit()
     await db_session.refresh(customer)
     await db_session.refresh(product)
-    
+
     # 创建多个送货单
     for i in range(2):
         order = DeliveryOrder(
@@ -369,15 +418,15 @@ async def test_get_customer_delivery_orders(client: AsyncClient, db_session: Asy
             customer_id=customer.id,
             order_date=datetime.now(),
             status="pending",
-            total_amount=440.00 * (i + 1)
+            total_amount=440.00 * (i + 1),
         )
         db_session.add(order)
-    
+
     await db_session.commit()
-    
+
     # 测试获取客户的送货单
     response = await client.get(f"/api/delivery-orders/customer/{customer.id}")
-    
+
     assert response.status_code == 200
     data = response.json()
     assert "data" in data
@@ -386,21 +435,28 @@ async def test_get_customer_delivery_orders(client: AsyncClient, db_session: Asy
 
 
 @pytest.mark.asyncio
-async def test_create_delivery_order_without_items(client: AsyncClient, db_session: AsyncSession):
+async def test_create_delivery_order_without_items(
+    client: AsyncClient, db_session: AsyncSession
+):
     """测试创建没有明细项的送货单"""
-    customer = Customer(name="测试客户10", code="TEST_CUST10", contact_person="王十二", phone="13000130000")
+    customer = Customer(
+        name="测试客户10",
+        code="TEST_CUST10",
+        contact_person="王十二",
+        phone="13000130000",
+    )
     db_session.add(customer)
     await db_session.commit()
     await db_session.refresh(customer)
-    
+
     order_data = {
         "customer_id": customer.id,
         "order_date": date.today().isoformat(),
-        "items": []
+        "items": [],
     }
-    
+
     response = await client.post("/api/delivery-orders", json=order_data)
-    
+
     assert response.status_code == 201
     data = response.json()
     assert len(data["items"]) == 0
@@ -408,66 +464,80 @@ async def test_create_delivery_order_without_items(client: AsyncClient, db_sessi
 
 
 @pytest.mark.asyncio
-async def test_get_nonexistent_delivery_order(client: AsyncClient, db_session: AsyncSession):
+async def test_get_nonexistent_delivery_order(
+    client: AsyncClient, db_session: AsyncSession
+):
     """测试获取不存在的送货单"""
     response = await client.get("/api/delivery-orders/99999")
-    
+
     assert response.status_code == 404
     assert "不存在" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
-async def test_update_nonexistent_delivery_order(client: AsyncClient, db_session: AsyncSession):
+async def test_update_nonexistent_delivery_order(
+    client: AsyncClient, db_session: AsyncSession
+):
     """测试更新不存在的送货单"""
     update_data = {"remark": "更新的备注"}
-    
+
     response = await client.put("/api/delivery-orders/99999", json=update_data)
-    
+
     assert response.status_code == 404
     assert "不存在" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
-async def test_delete_nonexistent_delivery_order(client: AsyncClient, db_session: AsyncSession):
+async def test_delete_nonexistent_delivery_order(
+    client: AsyncClient, db_session: AsyncSession
+):
     """测试删除不存在的送货单"""
     response = await client.delete("/api/delivery-orders/99999")
-    
+
     assert response.status_code == 404
     assert "不存在" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
-async def test_submit_nonexistent_delivery_order(client: AsyncClient, db_session: AsyncSession):
+async def test_submit_nonexistent_delivery_order(
+    client: AsyncClient, db_session: AsyncSession
+):
     """测试提交不存在的送货单"""
     response = await client.post("/api/delivery-orders/99999/submit")
-    
+
     assert response.status_code == 404
     assert "不存在" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
-async def test_confirm_nonexistent_delivery_order(client: AsyncClient, db_session: AsyncSession):
+async def test_confirm_nonexistent_delivery_order(
+    client: AsyncClient, db_session: AsyncSession
+):
     """测试确认不存在的送货单"""
     response = await client.post("/api/delivery-orders/99999/confirm")
-    
+
     assert response.status_code == 404
     assert "不存在" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
-async def test_cancel_nonexistent_delivery_order(client: AsyncClient, db_session: AsyncSession):
+async def test_cancel_nonexistent_delivery_order(
+    client: AsyncClient, db_session: AsyncSession
+):
     """测试取消不存在的送货单"""
     response = await client.post("/api/delivery-orders/99999/cancel")
-    
+
     assert response.status_code == 404
     assert "不存在" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
-async def test_get_customer_delivery_orders_nonexistent_customer(client: AsyncClient, db_session: AsyncSession):
+async def test_get_customer_delivery_orders_nonexistent_customer(
+    client: AsyncClient, db_session: AsyncSession
+):
     """测试获取不存在客户的送货单"""
     response = await client.get("/api/delivery-orders/customer/99999")
-    
+
     assert response.status_code == 200
     data = response.json()
     assert data["total"] == 0
@@ -651,6 +721,7 @@ async def test_export_delivered_delivery_order_excel_contains_detail_rows(
     db_session: AsyncSession,
 ):
     from io import BytesIO
+
     from openpyxl import load_workbook
 
     customer = Customer(
@@ -694,7 +765,9 @@ async def test_export_delivered_delivery_order_excel_contains_detail_rows(
     send_response = await client.post(f"/api/delivery-orders/{order['id']}/submit")
     assert send_response.status_code == 200
 
-    export_response = await client.post(f"/api/delivery-orders/{order['id']}/export-excel")
+    export_response = await client.post(
+        f"/api/delivery-orders/{order['id']}/export-excel"
+    )
 
     assert export_response.status_code == 200
     assert export_response.headers["content-type"].startswith(

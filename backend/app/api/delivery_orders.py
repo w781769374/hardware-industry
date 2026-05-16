@@ -2,23 +2,31 @@
 """
 送货单管理 API 路由
 """
-from typing import Optional, List
+
+import io
 from datetime import date, datetime
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, status, Query
-from fastapi.responses import StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, or_, func
-from sqlalchemy.orm import selectinload
-import io
+from typing import List, Optional
 from urllib.parse import quote
 
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
 from app.database import get_db
-from app.models.models import DeliveryOrder, DeliveryOrderItem, Product, Customer
+from app.models.models import Customer, DeliveryOrder, DeliveryOrderItem, Product
 from app.schemas.delivery_order import (
-    DeliveryOrderCreate, DeliveryOrderUpdate, DeliveryOrderResponse,
-    DeliveryOrderWithItems, DeliveryOrderListResponse, DeliveryOrderSearchParams,
-    DeliveryOrderSubmitRequest, DeliveryOrderConfirmRequest, DeliveryOrderCancelRequest
+    DeliveryOrderCancelRequest,
+    DeliveryOrderConfirmRequest,
+    DeliveryOrderCreate,
+    DeliveryOrderListResponse,
+    DeliveryOrderResponse,
+    DeliveryOrderSearchParams,
+    DeliveryOrderSubmitRequest,
+    DeliveryOrderUpdate,
+    DeliveryOrderWithItems,
 )
 
 router = APIRouter()
@@ -38,14 +46,15 @@ async def generate_order_no(db: AsyncSession) -> str:
     示例：SH202504190001
     """
     from datetime import date
+
     today = date.today()
     date_prefix = f"SH{today.strftime('%Y%m%d')}"
 
     # 查询当天最大的流水号
     result = await db.execute(
-        select(DeliveryOrder.order_no).where(
-            DeliveryOrder.order_no.like(f"{date_prefix}%")
-        ).order_by(DeliveryOrder.order_no.desc())
+        select(DeliveryOrder.order_no)
+        .where(DeliveryOrder.order_no.like(f"{date_prefix}%"))
+        .order_by(DeliveryOrder.order_no.desc())
     )
     last_order = result.scalar()
 
@@ -71,7 +80,7 @@ async def list_delivery_orders(
     start_date: Optional[date] = Query(None, description="开始日期"),
     end_date: Optional[date] = Query(None, description="结束日期"),
     keyword: Optional[str] = Query(None, description="搜索关键词"),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """
     获取送货单列表
@@ -93,7 +102,7 @@ async def list_delivery_orders(
     if keyword:
         keyword_filter = or_(
             DeliveryOrder.order_no.ilike(f"%{keyword}%"),
-            DeliveryOrder.customer.has(Customer.name.ilike(f"%{keyword}%"))
+            DeliveryOrder.customer.has(Customer.name.ilike(f"%{keyword}%")),
         )
         conditions.append(keyword_filter)
 
@@ -117,11 +126,7 @@ async def list_delivery_orders(
     pages = (total + page_size - 1) // page_size
 
     return DeliveryOrderListResponse(
-        data=orders,
-        total=total,
-        page=page,
-        page_size=page_size,
-        pages=pages
+        data=orders, total=total, page=page, page_size=page_size, pages=pages
     )
 
 
@@ -129,11 +134,13 @@ async def list_delivery_orders(
 async def get_customer_delivery_orders_page(
     customer_id: int,
     status_filter: Optional[str] = Query(None, alias="status", description="状态筛选"),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     customer = await db.scalar(select(Customer).where(Customer.id == customer_id))
     if not customer:
-        return DeliveryOrderListResponse(data=[], total=0, page=1, page_size=20, pages=0)
+        return DeliveryOrderListResponse(
+            data=[], total=0, page=1, page_size=20, pages=0
+        )
 
     query = select(DeliveryOrder).where(DeliveryOrder.customer_id == customer_id)
     if status_filter:
@@ -143,57 +150,58 @@ async def get_customer_delivery_orders_page(
     orders = result.scalars().all()
 
     return DeliveryOrderListResponse(
-        data=orders,
-        total=len(orders),
-        page=1,
-        page_size=20,
-        pages=1 if orders else 0
+        data=orders, total=len(orders), page=1, page_size=20, pages=1 if orders else 0
     )
 
 
-@router.post("", response_model=DeliveryOrderWithItems, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=DeliveryOrderWithItems, status_code=status.HTTP_201_CREATED
+)
 async def create_delivery_order(
-    order_data: DeliveryOrderCreate,
-    db: AsyncSession = Depends(get_db)
+    order_data: DeliveryOrderCreate, db: AsyncSession = Depends(get_db)
 ):
     """
     创建送货单
     """
     # 验证客户是否存在
-    customer = await db.scalar(select(Customer).where(Customer.id == order_data.customer_id))
+    customer = await db.scalar(
+        select(Customer).where(Customer.id == order_data.customer_id)
+    )
     if not customer:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"客户ID {order_data.customer_id} 不存在"
+            detail=f"客户ID {order_data.customer_id} 不存在",
         )
 
     # 验证所有产品是否存在且未失效
     if order_data.items:
         for item in order_data.items:
-            product = await db.scalar(select(Product).where(Product.id == item.product_id))
+            product = await db.scalar(
+                select(Product).where(Product.id == item.product_id)
+            )
             if not product:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail=f"产品ID {item.product_id} 不存在"
+                    detail=f"产品ID {item.product_id} 不存在",
                 )
             if not product.is_active:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"产品 '{product.name}' 已失效，无法选择"
+                    detail=f"产品 '{product.name}' 已失效，无法选择",
                 )
-            target_customer_id = order_data.customer_id or order.customer_id
-            _ensure_product_belongs_to_customer(product, target_customer_id)
             _ensure_product_belongs_to_customer(product, order_data.customer_id)
 
     # 生成单号
     order_no = order_data.order_no or await generate_order_no(db)
 
     # 检查单号是否已存在
-    existing = await db.scalar(select(DeliveryOrder).where(DeliveryOrder.order_no == order_no))
+    existing = await db.scalar(
+        select(DeliveryOrder).where(DeliveryOrder.order_no == order_no)
+    )
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"送货单号 '{order_no}' 已存在"
+            detail=f"送货单号 '{order_no}' 已存在",
         )
 
     # 创建送货单
@@ -204,7 +212,7 @@ async def create_delivery_order(
         delivery_date=order_data.delivery_date,
         status=order_data.status or "draft",
         remark=order_data.remark,
-        created_by=order_data.created_by
+        created_by=order_data.created_by,
     )
     db.add(order)
     await db.flush()  # 获取order.id
@@ -220,7 +228,7 @@ async def create_delivery_order(
                 quantity=item_data.quantity,
                 unit_price=item_data.unit_price,
                 amount=amount,
-                remark=item_data.remark
+                remark=item_data.remark,
             )
             db.add(item)
             total_amount += amount
@@ -232,7 +240,9 @@ async def create_delivery_order(
     # 重新查询以加载关联数据
     result = await db.execute(
         select(DeliveryOrder)
-        .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
+        .options(
+            selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product)
+        )
         .where(DeliveryOrder.id == order.id)
     )
     order_with_items = result.scalar_one()
@@ -242,14 +252,13 @@ async def create_delivery_order(
 
 @router.post("/{order_id}/export-excel")
 async def export_delivery_order_excel(
-    order_id: int,
-    db: AsyncSession = Depends(get_db)
+    order_id: int, db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
         select(DeliveryOrder)
         .options(
             selectinload(DeliveryOrder.customer),
-            selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product)
+            selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product),
         )
         .where(DeliveryOrder.id == order_id)
     )
@@ -257,17 +266,16 @@ async def export_delivery_order_excel(
 
     if not order:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"送货单ID {order_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"送货单ID {order_id} 不存在"
         )
 
     if order.status not in ["delivered", "confirmed", "reconciled"]:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="送货单送出后才可以导出"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="送货单送出后才可以导出"
         )
 
     from app.services.excel_service import ExcelService
+
     excel_bytes = ExcelService().export_delivery_order_excel(order)
     customer_name = order.customer.name if order.customer else "未知客户"
     filename = f"送货单_{order.order_no}_{customer_name}.xlsx"
@@ -277,15 +285,12 @@ async def export_delivery_order_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={
             "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"
-        }
+        },
     )
 
 
 @router.get("/{order_id}", response_model=DeliveryOrderWithItems)
-async def get_delivery_order(
-    order_id: int,
-    db: AsyncSession = Depends(get_db)
-):
+async def get_delivery_order(order_id: int, db: AsyncSession = Depends(get_db)):
     """
     获取送货单详情（包含明细）
     """
@@ -301,8 +306,7 @@ async def get_delivery_order(
 
     if not order:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"送货单ID {order_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"送货单ID {order_id} 不存在"
         )
 
     # 直接返回 order 对象，让 Pydantic 处理序列化
@@ -311,28 +315,23 @@ async def get_delivery_order(
 
 @router.put("/{order_id}", response_model=DeliveryOrderWithItems)
 async def update_delivery_order(
-    order_id: int,
-    order_data: DeliveryOrderUpdate,
-    db: AsyncSession = Depends(get_db)
+    order_id: int, order_data: DeliveryOrderUpdate, db: AsyncSession = Depends(get_db)
 ):
     """
     更新送货单
     """
-    order = await db.scalar(
-        select(DeliveryOrder).where(DeliveryOrder.id == order_id)
-    )
+    order = await db.scalar(select(DeliveryOrder).where(DeliveryOrder.id == order_id))
 
     if not order:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"送货单ID {order_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"送货单ID {order_id} 不存在"
         )
 
     # 只有草稿状态可以修改
     if order.status not in ["draft", "pending", "delivered"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Delivery order cannot be edited after confirmation, current status: {order.status}"
+            detail=f"Delivery order cannot be edited after confirmation, current status: {order.status}",
         )
 
     # 更新字段
@@ -344,21 +343,25 @@ async def update_delivery_order(
     if order_data.items:
         # 删除原有明细 - 使用delete语句
         await db.execute(
-            DeliveryOrderItem.__table__.delete().where(DeliveryOrderItem.delivery_order_id == order_id)
+            DeliveryOrderItem.__table__.delete().where(
+                DeliveryOrderItem.delivery_order_id == order_id
+            )
         )
 
         # 验证所有产品是否有效
         for item_data in order_data.items:
-            product = await db.scalar(select(Product).where(Product.id == item_data.product_id))
+            product = await db.scalar(
+                select(Product).where(Product.id == item_data.product_id)
+            )
             if not product:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail=f"产品ID {item_data.product_id} 不存在"
+                    detail=f"产品ID {item_data.product_id} 不存在",
                 )
             if not product.is_active:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"产品 '{product.name}' 已失效，无法选择"
+                    detail=f"产品 '{product.name}' 已失效，无法选择",
                 )
 
         # 创建新明细
@@ -371,7 +374,7 @@ async def update_delivery_order(
                 quantity=item_data.quantity,
                 unit_price=item_data.unit_price,
                 amount=amount,
-                remark=item_data.remark
+                remark=item_data.remark,
             )
             db.add(item)
             total_amount += amount
@@ -382,35 +385,31 @@ async def update_delivery_order(
 
     result = await db.execute(
         select(DeliveryOrder)
-        .options(selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product))
+        .options(
+            selectinload(DeliveryOrder.items).selectinload(DeliveryOrderItem.product)
+        )
         .where(DeliveryOrder.id == order.id)
     )
     return result.scalar_one()
 
 
 @router.delete("/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_delivery_order(
-    order_id: int,
-    db: AsyncSession = Depends(get_db)
-):
+async def delete_delivery_order(order_id: int, db: AsyncSession = Depends(get_db)):
     """
     删除送货单
     """
-    order = await db.scalar(
-        select(DeliveryOrder).where(DeliveryOrder.id == order_id)
-    )
+    order = await db.scalar(select(DeliveryOrder).where(DeliveryOrder.id == order_id))
 
     if not order:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"送货单ID {order_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"送货单ID {order_id} 不存在"
         )
 
     # 只有草稿状态可以删除
     if order.status not in ["draft", "pending"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"只有草稿状态的送货单可以删除，当前状态: {order.status}"
+            detail=f"只有草稿状态的送货单可以删除，当前状态: {order.status}",
         )
 
     await db.delete(order)
@@ -420,27 +419,21 @@ async def delete_delivery_order(
 
 
 @router.post("/{order_id}/submit", response_model=DeliveryOrderResponse)
-async def submit_delivery_order(
-    order_id: int,
-    db: AsyncSession = Depends(get_db)
-):
+async def submit_delivery_order(order_id: int, db: AsyncSession = Depends(get_db)):
     """
     兼容旧客户端的提交入口。新流程不再需要审批，提交等同于直接确认。
     """
-    order = await db.scalar(
-        select(DeliveryOrder).where(DeliveryOrder.id == order_id)
-    )
+    order = await db.scalar(select(DeliveryOrder).where(DeliveryOrder.id == order_id))
 
     if not order:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"送货单ID {order_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"送货单ID {order_id} 不存在"
         )
 
     if order.status not in ["draft", "pending"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"只有草稿状态的送货单可以确认，当前状态: {order.status}"
+            detail=f"只有草稿状态的送货单可以确认，当前状态: {order.status}",
         )
 
     order.status = "delivered"
@@ -452,10 +445,7 @@ async def submit_delivery_order(
 
 
 @router.post("/{order_id}/confirm", response_model=DeliveryOrderResponse)
-async def confirm_delivery_order(
-    order_id: int,
-    db: AsyncSession = Depends(get_db)
-):
+async def confirm_delivery_order(order_id: int, db: AsyncSession = Depends(get_db)):
     """
     确认送货单（draft -> confirmed）
     确认时自动扣减库存
@@ -470,14 +460,19 @@ async def confirm_delivery_order(
 
     if not order:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"送货单ID {order_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"送货单ID {order_id} 不存在"
         )
 
-    if order.status not in ["draft", "pending", "processing", "delivering", "delivered"]:
+    if order.status not in [
+        "draft",
+        "pending",
+        "processing",
+        "delivering",
+        "delivered",
+    ]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"只有草稿状态的送货单可以确认，当前状态: {order.status}"
+            detail=f"只有草稿状态的送货单可以确认，当前状态: {order.status}",
         )
 
     # 扣减库存
@@ -497,7 +492,7 @@ async def confirm_delivery_order(
                 quantity=item.quantity,
                 location=None,
                 min_quantity=None,
-                max_quantity=None
+                max_quantity=None,
             )
             db.add(inventory)
             await db.flush()
@@ -510,7 +505,7 @@ async def confirm_delivery_order(
             product_name = product.name if product else f"产品ID {item.product_id}"
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"产品 '{product_name}' 库存不足，当前库存: {inventory.quantity}，需要: {item.quantity}"
+                detail=f"产品 '{product_name}' 库存不足，当前库存: {inventory.quantity}，需要: {item.quantity}",
             )
 
         # 扣减库存
@@ -526,27 +521,20 @@ async def confirm_delivery_order(
 
 
 @router.post("/{order_id}/cancel", response_model=DeliveryOrderResponse)
-async def cancel_delivery_order(
-    order_id: int,
-    db: AsyncSession = Depends(get_db)
-):
+async def cancel_delivery_order(order_id: int, db: AsyncSession = Depends(get_db)):
     """
     取消送货单（任何状态 -> cancelled）
     """
-    order = await db.scalar(
-        select(DeliveryOrder).where(DeliveryOrder.id == order_id)
-    )
+    order = await db.scalar(select(DeliveryOrder).where(DeliveryOrder.id == order_id))
 
     if not order:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"送货单ID {order_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"送货单ID {order_id} 不存在"
         )
 
     if order.status == "cancelled":
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="送货单已处于取消状态"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="送货单已处于取消状态"
         )
 
     order.status = "cancelled"
@@ -560,7 +548,7 @@ async def cancel_delivery_order(
 async def get_customer_delivery_orders(
     customer_id: int,
     status: Optional[str] = Query(None, description="状态筛选"),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """
     获取客户的送货单列表
@@ -569,8 +557,7 @@ async def get_customer_delivery_orders(
     customer = await db.scalar(select(Customer).where(Customer.id == customer_id))
     if not customer:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"客户ID {customer_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"客户ID {customer_id} 不存在"
         )
 
     query = select(DeliveryOrder).where(DeliveryOrder.customer_id == customer_id)

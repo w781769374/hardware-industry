@@ -124,7 +124,9 @@ def _sync_sqlite_schema(sync_conn: Connection, metadata) -> None:
         if table.name not in existing_tables:
             continue
 
-        existing_columns = {column["name"] for column in inspector.get_columns(table.name)}
+        existing_columns = {
+            column["name"] for column in inspector.get_columns(table.name)
+        }
         for column in table.columns:
             if column.name in existing_columns:
                 continue
@@ -133,24 +135,24 @@ def _sync_sqlite_schema(sync_conn: Connection, metadata) -> None:
             nullable = "" if column.nullable else " NOT NULL"
             default = "" if column.nullable else _sqlite_default_for_column(column)
             sync_conn.execute(
-                text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {column_type}{nullable}{default}')
+                text(
+                    f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {column_type}{nullable}{default}'
+                )
             )
 
     if "statements" in existing_tables:
-        statement_columns = {column["name"] for column in inspector.get_columns("statements")}
+        statement_columns = {
+            column["name"] for column in inspector.get_columns("statements")
+        }
         if {"year", "month", "period_start"}.issubset(statement_columns):
-            sync_conn.execute(
-                text(
-                    """
+            sync_conn.execute(text("""
                     UPDATE statements
                     SET
                         year = CAST(strftime('%Y', period_start) AS INTEGER),
                         month = CAST(strftime('%m', period_start) AS INTEGER)
                     WHERE (year IS NULL OR year = 0 OR month IS NULL OR month = 0)
                         AND period_start IS NOT NULL
-                    """
-                )
-            )
+                    """))
 
 
 async def ensure_sqlite_schema(conn: AsyncConnection, metadata) -> None:

@@ -2,7 +2,8 @@
 """
 Customer management API routes.
 """
-from typing import Optional, List
+
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, func, or_, select
@@ -78,7 +79,7 @@ async def create_customer(
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Customer code '{customer_data.code}' already exists",
+                detail=f"\u5ba2\u6237\u7f16\u7801 '{customer_data.code}' \u5df2\u5b58\u5728",
             )
 
     customer = Customer(**customer_data.model_dump())
@@ -122,7 +123,7 @@ async def get_customer(
     if not customer:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Customer ID {customer_id} does not exist",
+            detail=f"\u5ba2\u6237 ID {customer_id} \u4e0d\u5b58\u5728",
         )
 
     return customer
@@ -139,7 +140,7 @@ async def update_customer(
     if not customer:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Customer ID {customer_id} does not exist",
+            detail=f"\u5ba2\u6237 ID {customer_id} \u4e0d\u5b58\u5728",
         )
 
     if customer_data.code and customer_data.code != customer.code:
@@ -151,7 +152,7 @@ async def update_customer(
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Customer code '{customer_data.code}' is already used",
+                detail=f"\u5ba2\u6237\u7f16\u7801 '{customer_data.code}' \u5df2\u5b58\u5728",
             )
 
     update_data = customer_data.model_dump(exclude_unset=True)
@@ -174,15 +175,15 @@ async def delete_customer(
     if not customer:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Customer ID {customer_id} does not exist",
+            detail=f"\u5ba2\u6237 ID {customer_id} \u4e0d\u5b58\u5728",
         )
 
     from app.models.models import DeliveryOrder
 
     delivery_count = await db.scalar(
-        select(func.count()).select_from(DeliveryOrder).where(
-            DeliveryOrder.customer_id == customer_id
-        )
+        select(func.count())
+        .select_from(DeliveryOrder)
+        .where(DeliveryOrder.customer_id == customer_id)
     )
 
     if delivery_count and delivery_count > 0:

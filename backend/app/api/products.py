@@ -2,17 +2,23 @@
 """
 产品管理 API 路由
 """
+
 from datetime import date
-from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, or_, func
 
 from app.database import get_db
 from app.models.models import Customer, Product
 from app.schemas.product import (
-    ProductCreate, ProductUpdate, ProductResponse, ProductListResponse,
-    ProductSearchParams, ProductSummary
+    ProductCreate,
+    ProductListResponse,
+    ProductResponse,
+    ProductSearchParams,
+    ProductSummary,
+    ProductUpdate,
 )
 
 router = APIRouter()
@@ -72,7 +78,7 @@ async def list_products(
     brand: Optional[str] = Query(None, description="品牌"),
     customer_id: Optional[int] = Query(None, description="客户ID"),
     is_active: Optional[bool] = Query(None, description="是否启用"),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """
     获取产品列表
@@ -91,7 +97,7 @@ async def list_products(
         keyword_filter = or_(
             Product.name.ilike(f"%{keyword}%"),
             Product.product_code.ilike(f"%{keyword}%"),
-            Product.specification.ilike(f"%{keyword}%")
+            Product.specification.ilike(f"%{keyword}%"),
         )
         conditions.append(keyword_filter)
 
@@ -130,18 +136,13 @@ async def list_products(
     pages = (total + page_size - 1) // page_size
 
     return ProductListResponse(
-        data=products,
-        total=total,
-        page=page,
-        page_size=page_size,
-        pages=pages
+        data=products, total=total, page=page, page_size=page_size, pages=pages
     )
 
 
 @router.post("", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
 async def create_product(
-    product_data: ProductCreate,
-    db: AsyncSession = Depends(get_db)
+    product_data: ProductCreate, db: AsyncSession = Depends(get_db)
 ):
     """
     创建产品
@@ -170,7 +171,7 @@ async def create_product(
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"产品编号 '{product_code}' 已存在"
+                detail=f"产品编号 '{product_code}' 已存在",
             )
 
     # 创建产品
@@ -183,23 +184,17 @@ async def create_product(
 
 
 @router.get("/{product_id}", response_model=ProductResponse)
-async def get_product(
-    product_id: int,
-    db: AsyncSession = Depends(get_db)
-):
+async def get_product(product_id: int, db: AsyncSession = Depends(get_db)):
     """
     获取产品详情
 
     - product_id: 产品ID（路径参数）
     """
-    product = await db.scalar(
-        select(Product).where(Product.id == product_id)
-    )
+    product = await db.scalar(select(Product).where(Product.id == product_id))
 
     if not product:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"产品ID {product_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"产品ID {product_id} 不存在"
         )
 
     return product
@@ -207,9 +202,7 @@ async def get_product(
 
 @router.put("/{product_id}", response_model=ProductResponse)
 async def update_product(
-    product_id: int,
-    product_data: ProductUpdate,
-    db: AsyncSession = Depends(get_db)
+    product_id: int, product_data: ProductUpdate, db: AsyncSession = Depends(get_db)
 ):
     """
     更新产品
@@ -217,14 +210,11 @@ async def update_product(
     - product_id: 产品ID（路径参数）
     - 可更新字段：name, code, category, specification, unit, price等
     """
-    product = await db.scalar(
-        select(Product).where(Product.id == product_id)
-    )
+    product = await db.scalar(select(Product).where(Product.id == product_id))
 
     if not product:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"产品ID {product_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"产品ID {product_id} 不存在"
         )
 
     # 检查产品编号是否冲突
@@ -241,7 +231,7 @@ async def update_product(
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"产品编号 '{product_code}' 已被其他产品使用"
+                detail=f"产品编号 '{product_code}' 已被其他产品使用",
             )
 
     # 更新字段
@@ -255,48 +245,48 @@ async def update_product(
 
 
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_product(
-    product_id: int,
-    db: AsyncSession = Depends(get_db)
-):
+async def delete_product(product_id: int, db: AsyncSession = Depends(get_db)):
     """
     删除产品
 
     - product_id: 产品ID（路径参数）
     - 注意：如果产品有关联的库存或送货单，将无法删除
     """
-    product = await db.scalar(
-        select(Product).where(Product.id == product_id)
-    )
+    product = await db.scalar(select(Product).where(Product.id == product_id))
 
     if not product:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"产品ID {product_id} 不存在"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"产品ID {product_id} 不存在"
         )
 
     # 检查是否有关联的库存记录
     from app.models.models import Inventory
+
     inventory_count = await db.scalar(
-        select(func.count()).select_from(Inventory).where(Inventory.product_id == product_id)
+        select(func.count())
+        .select_from(Inventory)
+        .where(Inventory.product_id == product_id)
     )
 
     if inventory_count and inventory_count > 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"产品 '{product.name}' 有关联的库存记录，无法删除"
+            detail=f"产品 '{product.name}' 有关联的库存记录，无法删除",
         )
 
     # 检查是否有关联的送货单明细
     from app.models.models import DeliveryOrderItem
+
     delivery_item_count = await db.scalar(
-        select(func.count()).select_from(DeliveryOrderItem).where(DeliveryOrderItem.product_id == product_id)
+        select(func.count())
+        .select_from(DeliveryOrderItem)
+        .where(DeliveryOrderItem.product_id == product_id)
     )
 
     if delivery_item_count and delivery_item_count > 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"产品 '{product.name}' 有关联的送货单记录，无法删除"
+            detail=f"产品 '{product.name}' 有关联的送货单记录，无法删除",
         )
 
     await db.delete(product)
@@ -310,7 +300,7 @@ async def search_products_simple(
     keyword: Optional[str] = Query(None, description="搜索关键词"),
     category: Optional[str] = Query(None, description="分类"),
     limit: int = Query(20, ge=1, le=100, description="返回数量"),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """
     简单搜索产品（用于下拉选择）
@@ -327,7 +317,7 @@ async def search_products_simple(
             or_(
                 Product.name.ilike(f"%{keyword}%"),
                 Product.product_code.ilike(f"%{keyword}%"),
-                Product.specification.ilike(f"%{keyword}%")
+                Product.specification.ilike(f"%{keyword}%"),
             )
         )
 

@@ -138,7 +138,9 @@ async def delete_supplier(
     from app.models.models import Product
 
     product_count = await db.scalar(
-        select(func.count()).select_from(Product).where(Product.default_supplier_id == supplier_id)
+        select(func.count())
+        .select_from(Product)
+        .where(Product.default_supplier_id == supplier_id)
     )
     if product_count and product_count > 0:
         raise HTTPException(
