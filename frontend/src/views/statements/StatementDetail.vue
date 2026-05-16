@@ -304,10 +304,12 @@ const handleEdit = () => {
   router.push(`/statements/${id}/edit`)
 }
 
+/*
 const handleView = () => {
   // 查看功能已在当前页
 }
 
+*/
 const handleExport = async () => {
   const id = activeStatementId.value
   if (!id) {
@@ -436,7 +438,7 @@ const handleDelete = async () => {
       {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
-        type: 'danger',
+        type: 'warning',
       }
     )
 

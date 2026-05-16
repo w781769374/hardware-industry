@@ -1,5 +1,5 @@
 import axios, { AxiosInstance, AxiosError, AxiosResponse } from 'axios'
-import { ElMessage, ElLoading } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { normalizeApiResponse, normalizeQueryParams } from '@/api/compat.js'
 
 // 创建 axios 实例

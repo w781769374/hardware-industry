@@ -24,10 +24,16 @@
           </div>
         </template>
         <el-descriptions :column="3" border>
-          <el-descriptions-item label="客户名称">{{ customer.name }}</el-descriptions-item>
-          <el-descriptions-item label="客户编码">{{ customer.code || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="客户名称">
+            <span class="field-strong">{{ customer.name }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="客户编码">
+            <span class="code-link">{{ customer.code || '-' }}</span>
+          </el-descriptions-item>
           <el-descriptions-item label="联系人">{{ customer.contact || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="联系电话">{{ customer.phone || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="联系电话">
+            <span class="code-link">{{ customer.phone || '-' }}</span>
+          </el-descriptions-item>
           <el-descriptions-item label="邮箱">{{ customer.email || '-' }}</el-descriptions-item>
           <el-descriptions-item label="税号">{{ customer.tax_id || '-' }}</el-descriptions-item>
           <el-descriptions-item label="地址" :span="3">{{ customer.address || '-' }}</el-descriptions-item>
@@ -38,7 +44,7 @@
 
       <!-- 统计信息 -->
       <el-row :gutter="20" class="stats-row">
-        <el-col :span="6">
+        <el-col :xs="24" :sm="12" :lg="6">
           <el-card shadow="hover">
             <div class="stat-item">
               <div class="stat-value">{{ stats.orderCount }}</div>
@@ -46,23 +52,23 @@
             </div>
           </el-card>
         </el-col>
-        <el-col :span="6">
+        <el-col :xs="24" :sm="12" :lg="6">
           <el-card shadow="hover">
             <div class="stat-item">
-              <div class="stat-value">¥{{ stats.totalAmount }}</div>
+            <div class="stat-value amount">¥{{ stats.totalAmount }}</div>
               <div class="stat-label">累计金额</div>
             </div>
           </el-card>
         </el-col>
-        <el-col :span="6">
+        <el-col :xs="24" :sm="12" :lg="6">
           <el-card shadow="hover">
             <div class="stat-item">
-              <div class="stat-value">¥{{ stats.pendingAmount }}</div>
+            <div class="stat-value amount amount-warning">¥{{ stats.pendingAmount }}</div>
               <div class="stat-label">待结金额</div>
             </div>
           </el-card>
         </el-col>
-        <el-col :span="6">
+        <el-col :xs="24" :sm="12" :lg="6">
           <el-card shadow="hover">
             <div class="stat-item">
               <div class="stat-value">{{ stats.lastOrderDate || '-' }}</div>

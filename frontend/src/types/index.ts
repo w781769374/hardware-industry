@@ -3,6 +3,7 @@
 export interface PaginationParams {
   page?: number
   page_size?: number
+  size?: number
 }
 
 export interface PaginationResult<T> {
@@ -31,16 +32,41 @@ export interface Customer {
   id: number
   name: string
   code?: string
+  contact?: string
   contact_person?: string
   phone?: string
   address?: string
   email?: string
+  tax_id?: string
   tax_number?: string
+  bank_info?: string
   bank_name?: string
   bank_account?: string
   credit_limit?: number
   payment_terms?: string
   remark?: string
+  remarks?: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface Supplier {
+  id: number
+  name: string
+  code?: string
+  contact?: string
+  contact_person?: string
+  phone?: string
+  address?: string
+  email?: string
+  tax_id?: string
+  tax_number?: string
+  bank_info?: string
+  bank_name?: string
+  bank_account?: string
+  remark?: string
+  remarks?: string
   is_active: boolean
   created_at: string
   updated_at: string
@@ -63,6 +89,19 @@ export interface Product {
   remarks?: string
   default_supplier_id?: number
   is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface Inventory {
+  id: number
+  product_id: number
+  product?: Product
+  quantity: number
+  min_quantity: number
+  max_quantity?: number | null
+  location?: string
+  remark?: string
   created_at: string
   updated_at: string
 }
@@ -136,6 +175,28 @@ export interface Statement {
   items?: StatementItem[]
 }
 
+export interface Ledger {
+  id: number
+  customer_id: number
+  customer?: Customer
+  customer_name?: string
+  contact_person?: string
+  phone?: string
+  transaction_date?: string
+  transaction_type?: 'delivery' | 'payment' | 'adjustment'
+  reference_no?: string
+  debit_amount?: number
+  credit_amount?: number
+  balance?: number
+  total_receivable?: number
+  total_received?: number
+  total_outstanding?: number
+  remark?: string
+  remarks?: string
+  created_at?: string
+  updated_at?: string
+}
+
 // 用户
 export interface User {
   id: number
@@ -143,7 +204,13 @@ export interface User {
   email: string
   full_name?: string
   is_active: boolean
+  is_superuser?: boolean
   created_at: string
+}
+
+export interface LoginRequest {
+  username: string
+  password: string
 }
 
 // 登录响应
@@ -152,3 +219,5 @@ export interface LoginResult {
   token_type: string
   user: User
 }
+
+export type LoginResponse = LoginResult

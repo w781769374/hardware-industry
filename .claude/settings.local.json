@@ -72,7 +72,25 @@
       "Bash(git rm:*)",
       "Bash(2>&1)",
       "Bash(pytest tests/ -v --tb=no)",
-      "Bash(pytest --tb=no -q)"
+      "Bash(pytest --tb=no -q)",
+      "Bash(set PYTHONPATH=backend)",
+      "Bash(findstr :8000)",
+      "Bash(findstr \"5173\")",
+      "Bash(findstr \"5173\\\\|8000\")",
+      "Bash(start 前端服务:*)",
+      "Bash(findstr \"node\")",
+      "Bash(grep:*)",
+      "Skill(gstack)",
+      "Bash(mkdir -p .gstack/qa-reports/screenshots)",
+      "Bash(echo 'QA setup complete:*)",
+      "Bash(~/.claude/skills/gstack/browse/dist/browse.exe goto:*)",
+      "Bash(~/.claude/skills/gstack/browse/dist/browse.exe text:*)",
+      "Bash(command -v bun)",
+      "Bash(bun --version)",
+      "Bash(pnpm dev:*)",
+      "Bash(git reset:*)",
+      "Bash(git remote:*)",
+      "Bash(git push:*)"
     ]
   },
   "enabledPlugins": {

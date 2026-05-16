@@ -14,14 +14,15 @@ export const createDeliveryOrder = (data: {
   customer_id: number
   order_date: string
   delivery_date?: string
-  total_amount?: string
+  total_amount?: string | number
   remark?: string
   items: { product_id: number; quantity: number; unit_price: string; remark?: string }[]
 }): Promise<DeliveryOrder> => {
   return apiClient.post('/delivery-orders', data)
 }
 
-export const updateDeliveryOrder = (id: number, data: Partial<DeliveryOrder> & {
+export const updateDeliveryOrder = (id: number, data: Partial<Omit<DeliveryOrder, 'total_amount' | 'items'>> & {
+  total_amount?: string | number
   items?: { product_id: number; quantity: number; unit_price: string; remark?: string }[]
 }): Promise<DeliveryOrder> => {
   return apiClient.put(`/delivery-orders/${id}`, data)

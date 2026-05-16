@@ -7,7 +7,7 @@
 
     <!-- 统计卡片 -->
     <el-row :gutter="20" class="stats-row">
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.totalCustomers }}</div>
@@ -15,26 +15,26 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
-            <div class="stat-value" style="color: #f56c6c;">¥{{ formatMoney(stats.totalReceivable) }}</div>
+            <div class="stat-value amount-danger">¥{{ formatMoney(stats.totalReceivable) }}</div>
             <div class="stat-label">总应收款</div>
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
-            <div class="stat-value" style="color: #67c23a;">¥{{ formatMoney(stats.totalReceived) }}</div>
+            <div class="stat-value amount-success">¥{{ formatMoney(stats.totalReceived) }}</div>
             <div class="stat-label">总已收款</div>
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
-            <div class="stat-value" style="color: #e6a23c;">¥{{ formatMoney(stats.totalOutstanding) }}</div>
+            <div class="stat-value amount-warning">¥{{ formatMoney(stats.totalOutstanding) }}</div>
             <div class="stat-label">总欠款</div>
           </div>
         </el-card>
@@ -72,22 +72,26 @@
         @row-click="handleRowClick"
       >
         <el-table-column type="index" width="50" />
-        <el-table-column prop="customer_name" label="客户名称" min-width="150" />
+        <el-table-column prop="customer_name" label="客户名称" min-width="150">
+          <template #default="{ row }">
+            <span class="field-strong">{{ row.customer_name }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="contact_person" label="联系人" width="120" />
         <el-table-column prop="phone" label="联系电话" width="130" />
         <el-table-column prop="total_receivable" label="应收金额" width="120" align="right">
           <template #default="{ row }">
-            <span>¥{{ formatMoney(row.total_receivable) }}</span>
+            <span class="amount">¥{{ formatMoney(row.total_receivable) }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="total_received" label="已收金额" width="120" align="right">
           <template #default="{ row }">
-            <span style="color: #67c23a;">¥{{ formatMoney(row.total_received) }}</span>
+            <span class="amount amount-success">¥{{ formatMoney(row.total_received) }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="total_outstanding" label="欠款金额" width="120" align="right">
           <template #default="{ row }">
-            <span :style="{ color: row.total_outstanding > 0 ? '#f56c6c' : '#606266' }">
+            <span class="amount" :class="{ 'amount-danger': row.total_outstanding > 0 }">
               ¥{{ formatMoney(row.total_outstanding) }}
             </span>
           </template>
@@ -119,11 +123,17 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Search, RefreshRight } from '@element-plus/icons-vue'
 
-const router = useRouter()
+interface LedgerSummary {
+  customer_name: string
+  contact_person: string
+  phone: string
+  total_receivable: number
+  total_received: number
+  total_outstanding: number
+}
 
 // 统计数据
 const stats = reactive({
@@ -146,7 +156,7 @@ const pagination = reactive({
 })
 
 // 列表数据
-const ledgerList = ref([])
+const ledgerList = ref<LedgerSummary[]>([])
 const loading = ref(false)
 
 // 格式化金额
@@ -227,13 +237,13 @@ const handleCurrentChange = (val: number) => {
 }
 
 // 行点击
-const handleRowClick = (row: any) => {
+const handleRowClick = (_row: LedgerSummary) => {
   // TODO: 跳转到客户明细页
   // router.push(`/ledger/${row.customer_id}`)
 }
 
 // 查看明细
-const handleView = (row: any) => {
+const handleView = (_row: LedgerSummary) => {
   // TODO: 跳转到客户明细页
   ElMessage.info('查看明细功能开发中')
 }

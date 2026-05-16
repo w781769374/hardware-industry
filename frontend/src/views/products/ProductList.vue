@@ -56,12 +56,18 @@
     </el-card>
 
     <el-card class="table-card" shadow="never">
-      <el-table :data="productList" stripe v-loading="loading" @row-click="handleRowClick">
+      <el-table class="interactive-table" :data="productList" stripe v-loading="loading" @row-click="handleRowClick">
         <el-table-column type="index" width="50" />
         <el-table-column label="产品编码" width="140">
-          <template #default="{ row }">{{ row.product_code || row.code }}</template>
+          <template #default="{ row }">
+            <span class="code-link">{{ row.product_code || row.code || '-' }}</span>
+          </template>
         </el-table-column>
-        <el-table-column prop="name" label="产品名称" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="name" label="产品名称" min-width="150" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="field-strong">{{ row.name }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="客户" min-width="130" show-overflow-tooltip>
           <template #default="{ row }">{{ customerName(row.customer_id) }}</template>
         </el-table-column>
@@ -69,7 +75,9 @@
         <el-table-column prop="specification" label="规格" width="120" show-overflow-tooltip />
         <el-table-column prop="unit" label="单位" width="80" />
         <el-table-column label="单价" width="100" align="right">
-          <template #default="{ row }">¥{{ row.unit_price ?? row.selling_price ?? 0 }}</template>
+          <template #default="{ row }">
+            <span class="amount">¥{{ row.unit_price ?? row.selling_price ?? 0 }}</span>
+          </template>
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">

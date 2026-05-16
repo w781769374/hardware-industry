@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { login as loginApi, getUserInfo } from '@/api/auth'
 
 export const useAuthStore = defineStore('auth', () => {
   // State

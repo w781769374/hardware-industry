@@ -30,12 +30,20 @@
             </div>
           </template>
           <el-table :data="pendingDeliveryOrders" stripe style="width: 100%">
-            <el-table-column prop="order_no" label="单号" width="140" />
-            <el-table-column prop="customer.name" label="客户" />
+            <el-table-column prop="order_no" label="单号" width="140">
+              <template #default="{ row }">
+                <span class="code-link">{{ row.order_no }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="customer.name" label="客户">
+              <template #default="{ row }">
+                <span class="field-strong">{{ row.customer?.name || '-' }}</span>
+              </template>
+            </el-table-column>
             <el-table-column prop="order_date" label="日期" width="100" />
             <el-table-column prop="total_amount" label="金额" width="100" align="right">
               <template #default="{ row }">
-                ¥{{ row.total_amount }}
+                <span class="amount">¥{{ row.total_amount }}</span>
               </template>
             </el-table-column>
             <el-table-column label="操作" width="80" align="center">
@@ -61,11 +69,19 @@
             </div>
           </template>
           <el-table :data="lowStockItems" stripe style="width: 100%">
-            <el-table-column prop="product.code" label="产品编码" width="120" />
-            <el-table-column prop="product.name" label="产品名称" />
+            <el-table-column prop="product.code" label="产品编码" width="120">
+              <template #default="{ row }">
+                <span class="code-link">{{ row.product?.code || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="product.name" label="产品名称">
+              <template #default="{ row }">
+                <span class="field-strong">{{ row.product?.name || '-' }}</span>
+              </template>
+            </el-table-column>
             <el-table-column prop="quantity" label="当前库存" width="100" align="center">
               <template #default="{ row }">
-                <el-tag type="danger">{{ row.quantity }}</el-tag>
+                <el-tag type="danger" effect="light">{{ row.quantity }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="min_quantity" label="最低库存" width="100" align="center" />
@@ -150,10 +166,13 @@ onMounted(() => {
 }
 
 .stat-card {
-  display: flex;
-  align-items: center;
-  padding: 20px;
   margin-bottom: 20px;
+
+  :deep(.el-card__body) {
+    display: flex;
+    align-items: center;
+    padding: 20px;
+  }
 
   .stat-icon {
     width: 60px;
@@ -185,5 +204,10 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+
+  span {
+    color: #111827;
+    font-weight: 700;
+  }
 }
 </style>

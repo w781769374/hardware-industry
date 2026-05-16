@@ -41,10 +41,22 @@ const router = createRouter({
           meta: { title: '供应商管理', icon: 'Shop' }
         },
         {
+          path: '/suppliers/:id',
+          name: 'SupplierDetail',
+          component: () => import('@/views/suppliers/SupplierDetail.vue'),
+          meta: { title: '供应商详情', hidden: true }
+        },
+        {
           path: '/products',
           name: 'Products',
           component: () => import('@/views/products/ProductList.vue'),
           meta: { title: '产品管理', icon: 'Goods' }
+        },
+        {
+          path: '/products/:id',
+          name: 'ProductDetail',
+          component: () => import('@/views/products/ProductDetail.vue'),
+          meta: { title: '产品详情', hidden: true }
         },
         {
           path: '/inventory',
@@ -116,7 +128,7 @@ const router = createRouter({
   ]
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach((to, _from, next) => {
   const userStore = useUserStore()
 
   if (to.meta.public) {

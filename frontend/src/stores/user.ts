@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { User, LoginRequest, LoginResponse } from '@/types'
-import apiClient from '@/api'
+import type { User, LoginRequest } from '@/types'
 
 export const useUserStore = defineStore('user', () => {
   // State

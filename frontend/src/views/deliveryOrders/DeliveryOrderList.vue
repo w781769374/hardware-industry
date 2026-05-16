@@ -8,7 +8,7 @@
     </div>
 
     <el-row :gutter="20" class="stats-row">
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.draftCount }}</div>
@@ -16,7 +16,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.deliveredCount }}</div>
@@ -24,7 +24,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.confirmedCount }}</div>
@@ -32,7 +32,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.cancelledCount }}</div>
@@ -77,24 +77,30 @@
     </el-card>
 
     <el-card class="table-card" shadow="never">
-      <el-table :data="orderList" stripe v-loading="loading">
+      <el-table class="interactive-table" :data="orderList" stripe v-loading="loading" @row-click="handleView">
         <el-table-column type="index" width="50" />
         <el-table-column prop="order_no" label="送货单号" width="150">
           <template #default="{ row }">
             <el-link type="primary" :underline="false" @click.stop="handleView(row)">
-              {{ row.order_no }}
+              <span class="code-link">{{ row.order_no }}</span>
             </el-link>
           </template>
         </el-table-column>
-        <el-table-column prop="customer.name" label="客户" min-width="130" />
+        <el-table-column prop="customer.name" label="客户" min-width="130">
+          <template #default="{ row }">
+            <span class="field-strong">{{ row.customer?.name || '-' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="order_date" label="下单日期" width="110" />
         <el-table-column prop="delivery_date" label="送货日期" width="110" />
         <el-table-column prop="total_amount" label="金额" width="110" align="right">
-          <template #default="{ row }">¥{{ row.total_amount }}</template>
+          <template #default="{ row }">
+            <span class="amount">¥{{ row.total_amount }}</span>
+          </template>
         </el-table-column>
         <el-table-column prop="status" label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" size="small">
+            <el-tag :type="getStatusType(row.status)" size="small" effect="light">
               {{ getStatusLabel(row.status) }}
             </el-tag>
           </template>
@@ -310,7 +316,7 @@ const handleCancel = async (row: DeliveryOrder) => {
     await ElMessageBox.confirm(`确定要取消送货单"${row.order_no}"吗？`, '确认取消', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
-      type: 'danger'
+      type: 'warning'
     })
     await cancelDeliveryOrder(row.id)
     ElMessage.success('取消成功')

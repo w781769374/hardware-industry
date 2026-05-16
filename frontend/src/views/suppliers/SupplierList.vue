@@ -33,15 +33,24 @@
     <!-- 数据表格 -->
     <el-card class="table-card" shadow="never">
       <el-table
+        class="interactive-table"
         :data="supplierList"
         stripe
         v-loading="loading"
         @row-click="handleRowClick"
       >
         <el-table-column type="index" width="50" />
-        <el-table-column prop="name" label="供应商名称" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="name" label="供应商名称" min-width="150" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="field-strong">{{ row.name }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="contact" label="联系人" width="100" />
-        <el-table-column prop="phone" label="联系电话" width="120" />
+        <el-table-column prop="phone" label="联系电话" width="120">
+          <template #default="{ row }">
+            <span class="code-link">{{ row.phone || '-' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="address" label="地址" min-width="200" show-overflow-tooltip />
         <el-table-column prop="email" label="邮箱" min-width="150" show-overflow-tooltip />
         <el-table-column label="操作" width="150" fixed="right">
@@ -206,7 +215,7 @@ const fetchSupplierList = async () => {
       size: pagination.size,
       keyword: searchForm.keyword || undefined
     })
-    supplierList.value = res.items
+    supplierList.value = res.items || []
     pagination.total = res.total
   } catch (error) {
     console.error('Failed to fetch suppliers:', error)

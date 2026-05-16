@@ -11,9 +11,9 @@
         :collapse="isCollapse"
         :collapse-transition="false"
         router
-        background-color="#304156"
-        text-color="#bfcbd9"
-        active-text-color="#409EFF"
+        background-color="#1f2937"
+        text-color="#cbd5e1"
+        active-text-color="#ffffff"
       >
         <el-menu-item index="/dashboard">
           <el-icon><HomeFilled /></el-icon>
@@ -149,18 +149,20 @@ const handleLogout = async () => {
 }
 
 .sidebar {
-  background-color: #304156;
+  background: #1f2937;
   transition: width 0.3s;
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.06);
 
   .logo {
-    height: 60px;
+    height: 64px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #fff;
-    font-size: 20px;
-    font-weight: bold;
-    border-bottom: 1px solid #1f2d3d;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 
     img {
       height: 40px;
@@ -169,6 +171,20 @@ const handleLogout = async () => {
 
   :deep(.el-menu) {
     border-right: none;
+    background-color: transparent;
+  }
+
+  :deep(.el-menu-item),
+  :deep(.el-sub-menu__title) {
+    height: 48px;
+    margin: 4px 8px;
+    border-radius: 6px;
+  }
+
+  :deep(.el-menu-item.is-active) {
+    background: rgba(64, 158, 255, 0.14);
+    color: #ffffff;
+    font-weight: 700;
   }
 }
 
@@ -177,19 +193,26 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: space-between;
   background-color: #fff;
-  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+  height: 64px;
+  border-bottom: 1px solid #e5eaf3;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  padding: 0 24px;
 
   .header-left {
     display: flex;
     align-items: center;
+    min-width: 0;
 
     .collapse-btn {
       font-size: 20px;
       cursor: pointer;
-      margin-right: 15px;
+      margin-right: 16px;
+      color: #475569;
+      transition: color 0.2s ease, transform 0.2s ease;
 
       &:hover {
-        color: #409eff;
+        color: #2563eb;
+        transform: translateX(1px);
       }
     }
   }
@@ -199,10 +222,15 @@ const handleLogout = async () => {
       display: flex;
       align-items: center;
       cursor: pointer;
-      color: #606266;
+      min-height: 36px;
+      padding: 0 10px;
+      border-radius: 6px;
+      color: #475569;
+      transition: background-color 0.2s ease, color 0.2s ease;
 
       &:hover {
-        color: #409eff;
+        color: #2563eb;
+        background: #eff6ff;
       }
 
       .el-icon {
@@ -213,8 +241,10 @@ const handleLogout = async () => {
 }
 
 .main-content {
-  background-color: #f0f2f5;
-  padding: 20px;
+  background:
+    linear-gradient(180deg, rgba(248, 250, 252, 0.86) 0%, rgba(244, 246, 250, 0.96) 120px),
+    #f4f6fa;
+  padding: 24px;
   overflow-y: auto;
 }
 

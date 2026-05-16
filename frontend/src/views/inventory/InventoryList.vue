@@ -10,7 +10,7 @@
 
     <!-- 统计卡片 -->
     <el-row :gutter="20" class="stats-row">
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.totalProducts }}</div>
@@ -18,7 +18,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value" style="color: #f56c6c;">{{ stats.lowStockCount }}</div>
@@ -26,7 +26,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.totalValue }}</div>
@@ -34,7 +34,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.zeroStockCount }}</div>
@@ -82,13 +82,21 @@
         @row-click="handleRowClick"
       >
         <el-table-column type="index" width="50" />
-        <el-table-column prop="product.code" label="产品编码" width="120" />
-        <el-table-column prop="product.name" label="产品名称" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="product.code" label="产品编码" width="120">
+          <template #default="{ row }">
+            <span class="code-link">{{ row.product?.code || '-' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="product.name" label="产品名称" min-width="150" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="field-strong">{{ row.product?.name || '-' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="product.category" label="分类" width="100" />
         <el-table-column prop="product.specification" label="规格" width="120" />
         <el-table-column prop="quantity" label="当前库存" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStockStatus(row).type">
+            <el-tag :type="getStockStatus(row).type" effect="light">
               {{ row.quantity }}
             </el-tag>
           </template>
@@ -97,7 +105,7 @@
         <el-table-column prop="location" label="存放位置" width="120" />
         <el-table-column label="库存状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStockStatus(row).type" size="small">
+            <el-tag :type="getStockStatus(row).type" size="small" effect="light">
               {{ getStockStatus(row).label }}
             </el-tag>
           </template>
@@ -183,13 +191,10 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { Plus, Search, RefreshRight } from '@element-plus/icons-vue'
-import type { Inventory, Product } from '@/types'
+import type { Inventory } from '@/types'
 import { getInventory, updateInventory, getLowStock } from '@/api/inventory'
-
-const router = useRouter()
 
 // 统计数据
 const stats = reactive({
@@ -317,13 +322,13 @@ const handleEdit = (row: Inventory) => {
 }
 
 // 入库
-const handleInbound = (row: Inventory) => {
+const handleInbound = (_row: Inventory) => {
   // TODO: 入库操作
   ElMessage.info('入库功能开发中')
 }
 
 // 出库
-const handleOutbound = (row: Inventory) => {
+const handleOutbound = (_row: Inventory) => {
   // TODO: 出库操作
   ElMessage.info('出库功能开发中')
 }
@@ -353,7 +358,7 @@ const handleAdjustSubmit = async () => {
 }
 
 // 行点击
-const handleRowClick = (row: Inventory) => {
+const handleRowClick = (_row: Inventory) => {
   // TODO: 查看库存详情
   // router.push(`/inventory/${row.id}`)
 }

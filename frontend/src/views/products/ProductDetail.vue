@@ -114,16 +114,23 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Edit } from '@element-plus/icons-vue'
-import type { Product, Inventory } from '@/types'
+import type { Product } from '@/types'
 import { getProduct } from '@/api/products'
 import { getInventoryItem } from '@/api/inventory'
 
 const route = useRoute()
 const router = useRouter()
 
+interface ProductInventoryView {
+  quantity: number
+  min_quantity: number
+  max_quantity?: number | null
+  location?: string
+}
+
 const loading = ref(false)
 const product = ref<Product>({} as Product)
-const inventory = ref<Partial<Inventory>>({
+const inventory = ref<ProductInventoryView>({
   quantity: 0,
   min_quantity: 0,
   max_quantity: null,

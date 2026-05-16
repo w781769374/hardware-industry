@@ -1,5 +1,5 @@
 import apiClient from './index'
-import type { Statement, StatementItem, Customer, DeliveryOrder, QueryParams, PaginatedResponse } from '@/types'
+import type { Statement, Customer, DeliveryOrder, QueryParams, PaginatedResponse } from '@/types'
 
 // 获取对账单列表
 export const getStatements = (params?: QueryParams): Promise<PaginatedResponse<Statement>> => {

@@ -233,7 +233,7 @@ const handleCancel = async () => {
     await ElMessageBox.confirm('确定要取消此送货单吗？', '确认取消', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
-      type: 'danger'
+      type: 'warning'
     })
 
     await cancelDeliveryOrder(order.value.id)

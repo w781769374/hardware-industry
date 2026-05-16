@@ -10,7 +10,7 @@
 
     <!-- 统计卡片 -->
     <el-row :gutter="20" class="stats-row">
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.draftCount }}</div>
@@ -18,7 +18,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.confirmedCount }}</div>
@@ -26,7 +26,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value">{{ stats.sentCount }}</div>
@@ -34,7 +34,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :xs="24" :sm="12" :lg="6">
         <el-card shadow="hover">
           <div class="stat-item">
             <div class="stat-value" style="color: #67c23a;">¥{{ stats.unsettledAmount }}</div>
@@ -87,25 +87,34 @@
     <!-- 数据表格 -->
     <el-card class="table-card" shadow="never">
       <el-table
+        class="interactive-table"
         :data="statementList"
         stripe
         v-loading="loading"
         @row-click="handleRowClick"
       >
         <el-table-column type="index" width="50" />
-        <el-table-column prop="statement_no" label="对账单号" width="140" />
-        <el-table-column prop="customer.name" label="客户" min-width="120" />
+        <el-table-column prop="statement_no" label="对账单号" width="140">
+          <template #default="{ row }">
+            <span class="code-link">{{ row.statement_no }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="customer.name" label="客户" min-width="120">
+          <template #default="{ row }">
+            <span class="field-strong">{{ row.customer?.name || '-' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="statement_date" label="对账日期" width="100" />
         <el-table-column prop="start_date" label="开始日期" width="100" />
         <el-table-column prop="end_date" label="结束日期" width="100" />
         <el-table-column prop="total_amount" label="金额" width="100" align="right">
           <template #default="{ row }">
-            ¥{{ row.total_amount }}
+            <span class="amount">¥{{ row.total_amount }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="status" label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" size="small">
+            <el-tag :type="getStatusType(row.status)" size="small" effect="light">
               {{ getStatusLabel(row.status) }}
             </el-tag>
           </template>
